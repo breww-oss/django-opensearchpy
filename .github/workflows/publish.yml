@@ -2,7 +2,7 @@ name: publish
 
 on:
   push:
-    branches: [master]
+    branches: [main]
   # A push that modifies .github/workflows can need a manual run, and this is also the way to force a
   # bump level the commits do not imply.
   workflow_dispatch:
@@ -65,7 +65,7 @@ jobs:
 
       - run: uv sync
 
-      # FORCE_LEVEL is empty on a push, so a merge to master derives the version from the commits.
+      # FORCE_LEVEL is empty on a push, so a merge to main derives the version from the commits.
       - name: Version, changelog, tag, push and GitHub release
         id: release
         env:

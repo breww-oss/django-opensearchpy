@@ -1,9 +1,11 @@
 # Modified by Breww, 2026.
+from collections import defaultdict
 from datetime import datetime
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from opensearchpy.connection.connections import connections
+from opensearchpy.helpers import bulk, scan
 
 from ...registries import registry
 
@@ -69,6 +71,16 @@ class Command(BaseCommand):
             help="Refresh indices after populate/rebuild",
         )
         parser.add_argument(
+            "--no-catch-up",
+            action="store_false",
+            default=True,
+            dest="catch_up",
+            help="""
+                With '--rebuild --use-alias', skip the second pass that indexes rows written while the new
+                indices were populated and deletes the documents of rows deleted meanwhile
+            """,
+        )
+        parser.add_argument(
             "--no-count",
             action="store_false",
             default=True,
@@ -116,6 +128,7 @@ class Command(BaseCommand):
 
     def _populate(self, models, options):
         parallel = options["parallel"]
+        to_refresh = {}
         for doc in registry.get_documents(models):
             self.stdout.write(
                 "Indexing {} '{}' objects {}".format(
@@ -125,7 +138,49 @@ class Command(BaseCommand):
                 )
             )
             qs = doc().get_indexing_queryset()
-            doc().update(qs, parallel=parallel, refresh=options["refresh"])
+            # Refreshed once at the end, rather than after every bulk chunk.
+            doc().update(qs, parallel=parallel, refresh=False)
+            if self._refresh_wanted(doc, options):
+                to_refresh[doc._index._name] = doc._index
+        for index in to_refresh.values():
+            index.refresh()
+
+    def _refresh_wanted(self, doc, options):
+        return options["refresh"] if options["refresh"] is not None else doc.django.auto_refresh
+
+    def _catch_up(self, models, options):
+        """
+        Live writes went to the old indices while the new ones were populated. Index every row again, now that
+        the alias points at the new indices, and delete the documents of rows that were deleted meanwhile.
+        """
+        docs_by_index = defaultdict(list)
+        for doc in registry.get_documents(models):
+            docs_by_index[doc._index].append(doc)
+
+        for index, docs in docs_by_index.items():
+            self.stdout.write("Catching up '{}' with writes made during the rebuild".format(index._name))
+            current_ids = set()
+            for doc in docs:
+                doc_instance = doc()
+                rows = self._recording_ids(doc_instance, doc_instance.get_indexing_queryset(), current_ids)
+                doc_instance.update(rows, parallel=options["parallel"], refresh=False)
+
+            index.refresh()
+            hits = scan(self.es_conn, index=index._name, query={"query": {"match_all": {}}}, _source=False)
+            stale = [hit["_id"] for hit in hits if hit["_id"] not in current_ids]
+            delete_actions = ({"_op_type": "delete", "_index": index._name, "_id": _id} for _id in stale)
+            bulk(self.es_conn, delete_actions, ignore_status=(404,))
+            if stale:
+                self.stdout.write("Deleted {} documents of rows deleted during the rebuild".format(len(stale)))
+            if any(self._refresh_wanted(doc, options) for doc in docs):
+                index.refresh()
+
+    @staticmethod
+    def _recording_ids(doc_instance, rows, ids):
+        for row in rows:
+            if doc_instance.should_index_object(row):
+                ids.add(str(doc_instance.generate_id(row)))
+            yield row
 
     def _get_alias_indices(self, alias):
         alias_indices = self.es_conn.indices.get_alias(name=alias)
@@ -167,6 +222,8 @@ class Command(BaseCommand):
                     index.delete(ignore=404)
                 elif options["action"] == "rebuild":
                     self._delete_alias_indices(index._name)
+                    # The alias went with its indices, so _create must now create the index.
+                    aliases[:] = [alias for alias in aliases if alias != index._name]
                 elif options["action"] == "delete":
                     self.stdout.write(
                         "'{}' refers to an alias, not an index. Run "
@@ -217,6 +274,7 @@ class Command(BaseCommand):
         if not options["use_alias"] and not self._delete(models, aliases, options):
             return
 
+        original_names = {}
         if options["use_alias"]:
             alias_index_pairs = []
             index_suffix = "-" + datetime.now().strftime("%Y%m%d%H%M%S%f")
@@ -229,16 +287,25 @@ class Command(BaseCommand):
                 # characters from the original index name value.
                 new_index = index._name[:234] + index_suffix
                 alias_index_pairs.append({"alias": index._name, "index": new_index})
+                original_names[index] = index._name
                 index._name = new_index
 
-        self._create(models, aliases, options)
-        self._populate(models, options)
+        try:
+            self._create(models, aliases, options)
+            self._populate(models, options)
 
-        if options["use_alias"]:
-            for alias_index_pair in alias_index_pairs:
-                alias = alias_index_pair["alias"]
-                alias_exists = alias in aliases
-                self._update_alias(alias, alias_index_pair["index"], alias_exists, options)
+            if options["use_alias"]:
+                for alias_index_pair in alias_index_pairs:
+                    alias = alias_index_pair["alias"]
+                    alias_exists = alias in aliases
+                    self._update_alias(alias, alias_index_pair["index"], alias_exists, options)
+                if options["catch_up"]:
+                    self._catch_up(models, options)
+        finally:
+            # The registry's indices are shared with the whole process: left renamed, every later write and
+            # rebuild in it would target the timestamped index rather than the alias.
+            for index, name in original_names.items():
+                index._name = name
 
     def handle(self, *args, **options):
         if not options["action"]:

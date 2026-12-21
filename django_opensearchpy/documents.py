@@ -93,11 +93,8 @@ class DocType(DSLDocument):
         """
         Build queryset (iterator) for use by indexing.
         """
-        qs = self.get_queryset()
-        kwargs = {}
-        if self.django.queryset_pagination:
-            kwargs = {"chunk_size": self.django.queryset_pagination}
-        return qs.iterator(**kwargs)
+        # Always sized: since Django 5.0, iterator() refuses a prefetch_related() queryset without a chunk_size.
+        return self.get_queryset().iterator(chunk_size=self.django.queryset_pagination or 2000)
 
     def init_prepare(self):
         """

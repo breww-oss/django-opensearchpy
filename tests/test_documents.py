@@ -3,6 +3,7 @@ import json
 from unittest import SkipTest, TestCase
 from unittest.mock import Mock, patch
 
+import pytest
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from opensearchpy import GeoPoint, InnerDoc
@@ -13,9 +14,10 @@ from django_opensearchpy.exceptions import (
     ModelFieldNotMappedError,
     RedeclaredFieldError,
 )
-from django_opensearchpy.registries import registry
+from django_opensearchpy.registries import DocumentRegistry, registry
 
 from .models import Article
+from .models import Car as TestCar
 
 
 class Car(models.Model):
@@ -530,3 +532,21 @@ def test_a_document_without_a_django_model_can_search():
             name = "test_logs"
 
     assert LogDocument.search().to_dict() == {}
+
+
+@pytest.mark.django_db
+def test_the_indexing_queryset_can_prefetch():
+    class CarCategoriesDocument(DocType):
+        class Index:
+            name = "test_car_categories"
+
+        class Django:
+            model = TestCar
+            fields = ["name"]
+
+        def get_queryset(self):
+            return super().get_queryset().prefetch_related("categories")
+
+    DocumentRegistry().register_document(CarCategoriesDocument)
+
+    assert list(CarCategoriesDocument().get_indexing_queryset()) == []

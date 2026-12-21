@@ -43,50 +43,53 @@ Currently based on upstream 9.0 (`49cea31`), taken on 2026-12-21. Licence: Apach
 Our versions continue upstream's line, picking up from 9.0.
 <!-- breww-fork-header:end -->
 
-# Django Elasticsearch DSL
+## What changed from upstream
 
-[![CI](https://github.com/django-es/django-elasticsearch-dsl/actions/workflows/ci.yml/badge.svg)](https://github.com/django-es/django-elasticsearch-dsl/actions/workflows/ci.yml)
-[![Coverage](https://codecov.io/gh/django-es/django-elasticsearch-dsl/coverage.svg?branch=master)](https://codecov.io/gh/django-es/django-elasticsearch-dsl)
-[![PyPI](https://badge.fury.io/py/django-elasticsearch-dsl.svg)](https://pypi.python.org/pypi/django-elasticsearch-dsl)
-[![Documentation](https://readthedocs.org/projects/django-elasticsearch-dsl/badge/?version=latest&style=flat)](https://django-elasticsearch-dsl.readthedocs.io/en/latest/)
+The port:
 
-Django Elasticsearch DSL is a package that allows indexing of django models in elasticsearch.
-It is built as a thin wrapper around [elasticsearch-py](https://github.com/elastic/elasticsearch-py)
-so you can use all the features developed by the elasticsearch-py team.
+- Runs on [opensearch-py](https://github.com/opensearch-project/opensearch-py) 3.x against OpenSearch 3.x, in place of elasticsearch-py.
+- The settings are named `OPENSEARCH_DSL*` (`OPENSEARCH_DSL`, `OPENSEARCH_DSL_AUTOSYNC`, `OPENSEARCH_DSL_AUTO_REFRESH`,
+  `OPENSEARCH_DSL_INDEX_SETTINGS`, `OPENSEARCH_DSL_PARALLEL`, `OPENSEARCH_DSL_SIGNAL_PROCESSOR`).
+- The management command is `opensearch_index`, with the same flags as upstream's `search_index`.
 
-You can view the full documentation at https://django-elasticsearch-dsl.readthedocs.io
+Fixes, mostly to the Celery signal processor:
+
+1. **Only indexed models queue tasks.** A save queues the update task only for a model a document indexes, and the
+   related task only for a model a document lists in `related_models`. Upstream queued both for every save of every model.
+2. **Tasks are sent once the transaction commits.** Upstream sent them straight away, so a worker could read the row
+   before the commit and index stale data.
+3. **Deletes work.** Upstream's delete task referred to an undefined name, and its pre-delete handler wrote the
+   related documents back with the deleted row still in them. Related rows are now found before the delete and
+   reindexed after the commit, and the instance's own documents are deleted by a task sent after the commit (the fix
+   proposed upstream in [#473](https://github.com/django-es/django-elasticsearch-dsl/pull/473)).
+4. **Deleting a document that is already gone succeeds**, rather than raising on the 404.
+5. **Update tasks honour `Django.select_related`**, loading a document's relations in the same query as its row, and
+   skip a row deleted before the task ran.
+6. **Bulk reindexing.** `queue_bulk_reindex(model, pks)` reindexes rows changed by writes that send no `post_save`
+   (`QuerySet.update()`, `bulk_update()`), in chunks, through `bulk_registry_update_task`. Related documents reindex
+   the same way.
+7. **`Document.search()` works for a document with no Django model.**
+8. **`OPENSEARCH_DSL_CELERY_QUEUE`** names the Celery queue the processor's tasks go to.
+
+It also adds `registry.get_related_documents(instance)`, a public name for upstream's `_get_related_doc`.
+
+# Django OpenSearch DSL
+
+Django OpenSearch DSL is a package that allows indexing of django models in OpenSearch.
+It is built as a thin wrapper around [opensearch-py](https://github.com/opensearch-project/opensearch-py)
+so you can use all the features developed by the opensearch-py team.
+
+The documentation is in [docs/source](docs/source).
 
 ## Features
 
-- Based on [elasticsearch-py](https://github.com/elastic/elasticsearch-py) so you can make queries with the [Search](http://elasticsearch-dsl.readthedocs.io/en/stable/search_dsl.html) class.
-- Django signal receivers on save and delete for keeping Elasticsearch in sync.
+- Based on [opensearch-py](https://github.com/opensearch-project/opensearch-py) so you can make queries with its `Search` class.
+- Django signal receivers on save and delete for keeping OpenSearch in sync, in the request or through Celery.
 - Management commands for creating, deleting, rebuilding and populating indices.
-- Elasticsearch auto mapping from django models fields.
+- OpenSearch auto mapping from django models fields.
 - Complex field type support (ObjectField, NestedField).
 - Index fast using `parallel` indexing.
 - Requirements
   - Django >= 4.2
-  - Python 3.9, 3.10, 3.11, 3.12, 3.13
-
-**Elasticsearch Compatibility:**
-The library is compatible with all Elasticsearch versions since 5.x
-**but you have to use a matching major version:**
-
-- For Elasticsearch 9.0 and later, use the major version 9 (9.x.y) of the library.
-- For Elasticsearch 8.0 and later, use the major version 8 (8.x.y) of the library.
-- For Elasticsearch 7.0 and later, use the major version 7 (7.x.y) of the library.
-- For Elasticsearch 6.0 and later, use the major version 6 (6.x.y) of the library.
-
-```python
-# Elasticsearch 9.x
-elasticsearch>=9.0.0,<10.0.0
-
-# Elasticsearch 8.x
-elasticsearch-dsl>=8.0.0,<9.0.0
-
-# Elasticsearch 7.x
-elasticsearch-dsl>=7.0.0,<8.0.0
-
-# Elasticsearch 6.x
-elasticsearch-dsl>=6.0.0,<7.0.0
-```
+  - Python 3.10 or later
+  - opensearch-py >= 3.2, < 4

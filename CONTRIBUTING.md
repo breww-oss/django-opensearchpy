@@ -19,19 +19,20 @@ uv sync
 
 ### Running the tests
 
-The unit tests need no server:
+Most of the unit tests need no server:
 
 ```sh
 uv run pytest
 ```
 
-The integration tests run when a server answers at `ELASTICSEARCH_URL`. Start a throwaway single-node one with security off, then point the suite at it:
+The integration tests, and the eight `SearchIndexTestCase` command tests, need an OpenSearch server. Start a throwaway
+single-node one with security off, then point the suite at it with `--opensearch`:
 
 ```sh
 docker run -d --name dosp-search -p 127.0.0.1:19200:9200 \
-  -e discovery.type=single-node -e xpack.security.enabled=false \
-  docker.elastic.co/elasticsearch/elasticsearch:9.0.8
-ELASTICSEARCH_URL=http://127.0.0.1:19200 uv run pytest --elasticsearch
+  -e discovery.type=single-node -e DISABLE_SECURITY_PLUGIN=true -e DISABLE_INSTALL_DEMO_CONFIG=true \
+  opensearchproject/opensearch:3.10.1
+OPENSEARCH_URL=http://127.0.0.1:19200 uv run pytest --opensearch
 ```
 
 Add `--signal-processor celery` to run the suite with the Celery signal processor; CI runs both.

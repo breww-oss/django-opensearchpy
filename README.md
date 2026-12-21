@@ -2,9 +2,9 @@
 <!-- Modified by Breww, 2026. -->
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)"  srcset="https://breww-assets.fra1.cdn.digitaloceanspaces.com/logos/logo-light.svg">
-    <source media="(prefers-color-scheme: light)" srcset="https://breww-assets.fra1.cdn.digitaloceanspaces.com/logos/logo-dark.svg">
-    <img alt="Breww" src="https://breww-assets.fra1.cdn.digitaloceanspaces.com/logos/logo-dark.svg" width="240">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/breww-oss/django-opensearchpy/main/.github/assets/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/breww-oss/django-opensearchpy/main/.github/assets/logo-light.svg">
+    <img alt="django-opensearchpy by Breww" src="https://raw.githubusercontent.com/breww-oss/django-opensearchpy/main/.github/assets/logo-light.svg" width="340">
   </picture>
 </p>
 

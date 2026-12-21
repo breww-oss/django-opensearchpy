@@ -4,6 +4,98 @@ This changelog covers the Breww fork. For releases up to 9.0, see upstream's [HI
 
 <!-- version list -->
 
+## v10.0.0 (2026-12-21)
+
+### Bug Fixes
+
+- Close the gaps a second audit found in the signal processors, rebuilds and shared indices
+  ([`b725387`](https://github.com/breww-oss/django-opensearchpy/commit/b72538722f14e55f5149b233081dcb54bac9106a))
+
+- Delete the document of a row deleted while it was being indexed
+  ([`2745055`](https://github.com/breww-oss/django-opensearchpy/commit/27450556ffc86c2259347ba5bce0ee9fdc2eb1cf))
+
+- Give post_index receivers the actions that were sent, not a spent generator
+  ([`c05d008`](https://github.com/breww-oss/django-opensearchpy/commit/c05d008c92635f43afd399e7fd927c9bc691ffb4))
+
+- Keep a document's index settings, share one index per name, report a missing Django class
+  ([`d26e1b1`](https://github.com/breww-oss/django-opensearchpy/commit/d26e1b12253eeb63b2f70c642c7f499fed2d1300))
+
+- Let the indexing queryset use prefetch_related on Django 5.0+
+  ([`0fa24a3`](https://github.com/breww-oss/django-opensearchpy/commit/0fa24a37ab36f94a5b4d001e3a86d90dce8f7423))
+
+- Make rebuilds safe on aliased and live indices, and refresh once per populate
+  ([`4b1c2fd`](https://github.com/breww-oss/django-opensearchpy/commit/4b1c2fd4bd43f5e0e061be5f4c8497b5f298a161))
+
+- Read a ListField once, keeping its value to ignore, and match --models app labels in any case
+  ([`b569b73`](https://github.com/breww-oss/django-opensearchpy/commit/b569b7356d185f9397faf1df3d8f75747e49c766))
+
+### Build System
+
+- Require Django 5.2+ and Python 3.12+, and drop six and mock
+  ([`f9e719a`](https://github.com/breww-oss/django-opensearchpy/commit/f9e719a679d62022056e3fc0e736aa69453b221d))
+
+### Chores
+
+- Add the breww-review lenses and skill
+  ([`02f3456`](https://github.com/breww-oss/django-opensearchpy/commit/02f3456b2cb27b5d07c7fa19703be270ff3d2336))
+
+- Point workflows and release config at main
+  ([`ae636ea`](https://github.com/breww-oss/django-opensearchpy/commit/ae636eaf57b7240ed656515d76a90d2aa5f541d1))
+
+### Continuous Integration
+
+- Install the locked dependencies, and test Django 6.0 on Python 3.14
+  ([`946d68b`](https://github.com/breww-oss/django-opensearchpy/commit/946d68b912b29e3e76c66dc46aa9583db6c905aa))
+
+- Open the upstream-watch issue in this repository, not upstream's
+  ([`b2f844b`](https://github.com/breww-oss/django-opensearchpy/commit/b2f844bdbaff5c7d3f733ed3a16df779676be904))
+
+### Documentation
+
+- Describe the read-back database, robust hooks, testing with on_commit and the deploy order
+  ([`34bc39d`](https://github.com/breww-oss/django-opensearchpy/commit/34bc39d35517f6fb7f6a5fa4fed9599497e29a88))
+
+- Record the audit fixes in the readme and fork record
+  ([`6e2a78b`](https://github.com/breww-oss/django-opensearchpy/commit/6e2a78b443e436219b8196fea87d1e4b2afa4cda))
+
+- Record the second audit's fixes in the fork record
+  ([`8bd2554`](https://github.com/breww-oss/django-opensearchpy/commit/8bd2554a57d5a5480bd5041a03625a54026307bd))
+
+- Repair the quickstart and Sphinx config, and drop the example project and Read the Docs config
+  ([`cb365aa`](https://github.com/breww-oss/django-opensearchpy/commit/cb365aad06d1cf30c38c053b7130f3342f664992))
+
+- Use the django-opensearchpy logo in the readme
+  ([`cfbfd87`](https://github.com/breww-oss/django-opensearchpy/commit/cfbfd87292df27f8a3599fa2ed5fab94f16bb902))
+
+### Features
+
+- A get_id_field() hook, so to_queryset() works for documents that override generate_id()
+  ([`4528677`](https://github.com/breww-oss/django-opensearchpy/commit/4528677da5a4dc40c86c25c602d53f64f869f666))
+
+- Keep the index in line with the database on every path
+  ([`db407f5`](https://github.com/breww-oss/django-opensearchpy/commit/db407f574cfce995e4fa041b8e37e43995c966b6))
+
+### Refactoring
+
+- Name the base exception and test helpers for OpenSearch, keeping the old names as aliases
+  ([`3ff7bf7`](https://github.com/breww-oss/django-opensearchpy/commit/3ff7bf760d21bb6fa90860b6fb79a5c3053a4ff9))
+
+### Testing
+
+- Restore the settings and document options tests change
+  ([`ab867bc`](https://github.com/breww-oss/django-opensearchpy/commit/ab867bccf6047636ab362d153a861c1a2a3551a5))
+
+### Breaking Changes
+
+- A signal processor's failure after the commit is now logged rather than raised; documents sharing
+  an index that set one setting two ways raise ImproperlyConfigured; post_index can be sent more
+  than once per update. Upgrading the celery processor from 9.x, deploy the workers before the code
+  that queues tasks: a 9.x worker rejects related bulk tasks and tasks naming a non-default
+  database.
+
+- Django 4.2, 5.0 and 5.1 and Python 3.10 and 3.11 are no longer supported.
+
+
 ## v9.1.0 (2026-12-21)
 
 ### Bug Fixes

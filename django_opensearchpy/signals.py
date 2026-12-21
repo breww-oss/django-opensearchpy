@@ -240,9 +240,22 @@ else:
             try:
                 model = apps.get_model(app_label, model_name)
             except LookupError:
-                pass
-            else:
-                registry.update(model.objects.get(pk=pk))
+                return
+
+            queryset = model._default_manager.all()
+            # Read in the same query as the row, so a relation deleted meanwhile can't go missing mid-prepare.
+            select_related = {
+                name for doc in registry.get_documents(models=[model]) for name in doc.django.select_related
+            }
+            if select_related:
+                queryset = queryset.select_related(*sorted(select_related))
+
+            try:
+                instance = queryset.get(pk=pk)
+            except model.DoesNotExist:
+                # Deleted after the save that queued this; the delete removes it from the index.
+                return
+            registry.update(instance)
 
         @shared_task()
         def registry_update_related_task(pk, app_label, model_name):

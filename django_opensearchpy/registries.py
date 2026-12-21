@@ -69,6 +69,7 @@ class DocumentRegistry(object):
         django_attr.auto_refresh = getattr(django_meta, "auto_refresh", DEDConfig.auto_refresh_enabled())
         django_attr.related_models = getattr(django_meta, "related_models", [])
         django_attr.queryset_pagination = getattr(django_meta, "queryset_pagination", None)
+        django_attr.select_related = list(getattr(django_meta, "select_related", []))
 
         # Add django attribute in the document class with all the django attribute
         setattr(document, "django", django_attr)

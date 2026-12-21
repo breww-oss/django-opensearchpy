@@ -17,7 +17,7 @@ from django_opensearchpy.exceptions import (
 from django_opensearchpy.registries import DocumentRegistry, registry
 
 from .models import Article
-from .models import Car as TestCar
+from .models import Car as IndexedCar
 
 
 class Car(models.Model):
@@ -541,7 +541,7 @@ def test_the_indexing_queryset_can_prefetch():
             name = "test_car_categories"
 
         class Django:
-            model = TestCar
+            model = IndexedCar
             fields = ["name"]
 
         def get_queryset(self):

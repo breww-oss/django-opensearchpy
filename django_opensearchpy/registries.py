@@ -4,6 +4,7 @@ from copy import deepcopy
 from itertools import chain
 
 from django.core.exceptions import ImproperlyConfigured, ObjectDoesNotExist
+from opensearchpy import Index as DSLIndex
 from opensearchpy.helpers.utils import AttrDict
 
 from django_opensearchpy.exceptions import RedeclaredFieldError
@@ -30,13 +31,19 @@ class DocumentRegistry:
 
         for idx, docs in self._indices.items():
             if index._name == idx._name:
+                if index is not idx:
+                    # One Index object per name, so the index is created with every document's mapping and a
+                    # rename (tests, --use-alias) moves all of them.
+                    DSLIndex.document(idx, doc_class)
+                    idx._settings = {**index._settings, **idx._settings}
+                    doc_class._index = idx
                 docs.add(doc_class)
                 return
 
         self._indices[index].add(doc_class)
 
     def register_document(self, document):
-        django_meta = getattr(document, "Django")
+        django_meta = getattr(document, "Django", None)
         # Raise error if Django class can not be found
         if not django_meta:
             message = "You must declare the Django class inside {}".format(document.__name__)
@@ -77,9 +84,9 @@ class DocumentRegistry:
         fields = document._doc_type.mapping.properties.properties.to_dict()
         setattr(document, "_fields", fields)
 
-        # Update settings of the document index
+        # The global settings are defaults: settings the document's index declares win.
         default_index_settings = deepcopy(DEDConfig.default_index_settings())
-        document._index.settings(**default_index_settings)
+        document._index._settings = {**default_index_settings, **document._index._settings}
 
         # Register the document and index class to our registry
         self.register(index=document._index, doc_class=document)

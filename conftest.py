@@ -1,12 +1,15 @@
 import os
 
 import django
+import pytest
 from django.conf import settings
 
 PROCESSOR_CLASSES = {
     "realtime": "django_opensearchpy.signals.RealTimeSignalProcessor",
     "celery": "django_opensearchpy.signals.CelerySignalProcessor",
 }
+
+REGISTRY_MAPPINGS = ("_indices", "_models", "_related_models")
 
 # Nothing listens on the discard port, so without --opensearch the suite never reaches a real
 # cluster, such as a development one on localhost:9200.
@@ -62,7 +65,7 @@ def pytest_configure(config):
         DEFAULT_AUTO_FIELD="django.db.models.BigAutoField",
         CELERY_BROKER_URL="memory://localhost/",
         CELERY_TASK_ALWAYS_EAGER=True,
-        CELERY_EAGER_PROPAGATES_EXCEPTIONS=True,
+        CELERY_TASK_EAGER_PROPAGATES=True,
         OPENSEARCH_DSL_SIGNAL_PROCESSOR=PROCESSOR_CLASSES[config.getoption("signal_processor")],
     )
     django.setup()
@@ -71,4 +74,15 @@ def pytest_configure(config):
 
     app = Celery()
     app.config_from_object("django.conf:settings", namespace="CELERY")
-    app.autodiscover_tasks(lambda: settings.INSTALLED_APPS)
+
+
+@pytest.fixture(autouse=True)
+def isolated_registry():
+    # Tests register documents in the global registry; left there, they leak into every later test.
+    from django_opensearchpy.registries import registry
+
+    saved = {name: {key: set(docs) for key, docs in getattr(registry, name).items()} for name in REGISTRY_MAPPINGS}
+    yield
+    for name, mapping in saved.items():
+        getattr(registry, name).clear()
+        getattr(registry, name).update(mapping)

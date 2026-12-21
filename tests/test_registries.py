@@ -2,12 +2,16 @@
 from unittest import TestCase
 from unittest.mock import Mock
 
+import pytest
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 
 from django_opensearchpy import Index
+from django_opensearchpy.documents import DocType
 from django_opensearchpy.registries import DocumentRegistry
 
 from .fixtures import WithFixturesMixin
+from .models import Car
 
 
 class DocumentRegistryTestCase(WithFixturesMixin, TestCase):
@@ -125,3 +129,55 @@ class DocumentRegistryTestCase(WithFixturesMixin, TestCase):
         self.assertFalse(self.doc_a1.update.called)
 
         settings.OPENSEARCH_DSL_AUTOSYNC = True
+
+
+def test_a_document_without_a_django_class_is_reported_clearly():
+    class NoDjangoDocument(DocType):
+        class Index:
+            name = "test_no_django"
+
+    with pytest.raises(ImproperlyConfigured, match="You must declare the Django class"):
+        DocumentRegistry().register_document(NoDjangoDocument)
+
+
+def test_a_documents_own_index_settings_win_over_the_global_ones(settings):
+    settings.OPENSEARCH_DSL_INDEX_SETTINGS = {"number_of_replicas": 1, "number_of_shards": 2}
+
+    class ReplicaFreeDocument(DocType):
+        class Index:
+            name = "test_replica_free"
+            settings = {"number_of_replicas": 0}
+
+        class Django:
+            model = Car
+            fields = ["name"]
+
+    DocumentRegistry().register_document(ReplicaFreeDocument)
+
+    assert ReplicaFreeDocument._index._settings == {"number_of_replicas": 0, "number_of_shards": 2}
+
+
+def test_documents_declaring_the_same_index_name_share_one_index():
+    class CarNameDocument(DocType):
+        class Index:
+            name = "test_shared_cars"
+
+        class Django:
+            model = Car
+            fields = ["name"]
+
+    class CarLaunchDocument(DocType):
+        class Index:
+            name = "test_shared_cars"
+
+        class Django:
+            model = Car
+            fields = ["launched"]
+
+    registry = DocumentRegistry()
+    registry.register_document(CarNameDocument)
+    registry.register_document(CarLaunchDocument)
+
+    [index] = registry.get_indices()
+    assert CarLaunchDocument._index is index
+    assert set(index.to_dict()["mappings"]["properties"]) == {"name", "launched"}

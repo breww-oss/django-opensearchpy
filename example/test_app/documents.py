@@ -1,3 +1,4 @@
+# Modified by Breww, 2026.
 from elasticsearch.dsl import analyzer
 
 from django_opensearchpy import Document, Index, fields

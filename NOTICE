@@ -1,0 +1,11 @@
+django-opensearchpy
+Copyright (c) 2016, Sabre, and the django-elasticsearch-dsl contributors.
+
+This product is a modified version of django-elasticsearch-dsl
+(https://github.com/django-es/django-elasticsearch-dsl), licensed under the
+Apache License, Version 2.0 (see LICENSE).
+
+Modified by Breww Ltd (https://breww.com), 2026. Breww's modifications port the
+package from elasticsearch-py to opensearch-py, rename it, and add fixes to its
+signal processors. Each file Breww modified carries a notice saying so, and
+FORK.md lists every change.

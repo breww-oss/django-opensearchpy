@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Modified by Breww, 2026.
 #
 # This file is execfile()d with the current directory set to its
 # containing dir.

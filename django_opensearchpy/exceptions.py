@@ -1,3 +1,4 @@
+# Modified by Breww, 2026.
 class DjangoElasticsearchDslError(Exception):
     pass
 

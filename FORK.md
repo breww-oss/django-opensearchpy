@@ -95,6 +95,22 @@ None of these were fixed during adoption.
 
 | Commit | What | Upstream this? |
 |---|---|---|
+| `6842b6f` | docs: add the fork record | No - Breww fork bookkeeping. |
+| `cf6e4b4` | build: lint and format with ruff | No - our tooling standard. |
+| `fc3179d` | style: format the tree with ruff format | No - reformatting only; it would conflict with upstream's open work. |
+| `7c2dee4` | build: move the packaging metadata into pyproject.toml | Possibly - a pyproject.toml build would help upstream too, but it is not worth proposing on its own. |
+| `543e529` | test: standardise the suite on pytest | No - our tooling standard. |
+| `ef41025` | docs: convert the readme to markdown | No - needed for our header only. |
+| `f650f55` | docs: add the Breww fork header to the readme | No - Breww-specific. |
+| `eec5b88` | docs: add security, contributing and pull request templates | No - Breww's community files. |
+| `00c3970` | build: publish as django-opensearchpy | No - the rename is what makes this a separate package. |
+| `45853e8` | build: continue upstream's version line at 9.1.0 | No - our release process. |
+| `a8b89cc` | docs: start the changelog at the fork point | No - our changelog. |
+| `e83c1e6` | ci: run the tests on github actions | No - our CI. |
+| `9497122` | ci: publish to pypi via trusted publishing | No - our release process. |
+| `d615b2a` | ci: open an issue when upstream moves ahead | No - fork maintenance. |
+| `e11ec8e` | ci: keep dependencies current with renovate | No - fork maintenance. |
+| this commit | docs: record our modifications in NOTICE | No - Apache-2.0 obligations for our modifications. |
 
 ## Sync history
 

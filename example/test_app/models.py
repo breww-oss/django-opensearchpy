@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+# Modified by Breww, 2026.
 from __future__ import unicode_literals
 
 from django.db import models

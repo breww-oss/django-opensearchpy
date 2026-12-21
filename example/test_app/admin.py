@@ -1,3 +1,4 @@
+# Modified by Breww, 2026.
 from django.contrib import admin
 
 from .models import Ad, Car, Category, Manufacturer

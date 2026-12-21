@@ -42,6 +42,9 @@ Continues upstream's line. First Breww release is the next minor above upstream'
 
 | Our version | Upstream base | Date |
 |---|---|---|
+| 9.1.0 | 9.0 (`49cea31`) | unreleased |
+
+python-semantic-release writes the version, from conventional commits. It counts from a `v9.0.0` tag on the fork point, `49cea31`, which stands for upstream's 9.0 release (upstream never tagged it). The tag has to be pushed before the first release, or the tool counts from 0.0.0. With it in place, the first `feat` commit releases 9.1.0.
 
 ## Test baseline
 

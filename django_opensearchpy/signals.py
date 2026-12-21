@@ -14,6 +14,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.db import models
 from django.dispatch import Signal
 
+from .apps import DEDConfig
 from .registries import registry
 
 # Sent after document indexing is completed
@@ -111,6 +112,14 @@ except ImportError:
     pass
 else:
 
+    def task_options():
+        """
+        The apply_async() options every task this package dispatches is sent with.
+        OPENSEARCH_DSL_CELERY_QUEUE names the queue; without it Celery's own routing applies.
+        """
+        queue = DEDConfig.celery_queue()
+        return {"queue": queue} if queue else {}
+
     class CelerySignalProcessor(RealTimeSignalProcessor):
         """Celery signal processor.
 
@@ -134,8 +143,17 @@ else:
             app_label = instance._meta.app_label
             model_name = instance.__class__.__name__
 
-            self.registry_update_task.delay(pk, app_label, model_name)
-            self.registry_update_related_task.delay(pk, app_label, model_name)
+            self.dispatch(self.registry_update_task, pk, app_label, model_name)
+            self.dispatch(self.registry_update_related_task, pk, app_label, model_name)
+
+        def get_task_options(self, task):
+            """
+            The apply_async() options for ``task``. Override to add your own, such as a priority.
+            """
+            return task_options()
+
+        def dispatch(self, task, *args):
+            task.apply_async(args=args, **self.get_task_options(task))
 
         def handle_pre_delete(self, sender, instance, **kwargs):
             """Handle removing of instance object from related models instance.
@@ -170,7 +188,7 @@ else:
                     else:
                         object_list = related
                     bulk_data = (list(doc_instance._get_actions(object_list, action)),)
-                    self.registry_delete_task.delay(doc_instance.__class__.__name__, bulk_data)
+                    self.dispatch(self.registry_delete_task, doc_instance.__class__.__name__, bulk_data)
 
         @shared_task()
         def registry_delete_task(doc_label, data):
@@ -202,7 +220,7 @@ else:
                     else:
                         object_list = related
                     bulk_data = (list(doc_instance.get_actions(object_list, action)),)
-                    self.registry_delete_task.delay(doc_instance.__class__.__name__, bulk_data)
+                    self.dispatch(self.registry_delete_task, doc_instance.__class__.__name__, bulk_data)
 
         @shared_task()
         def registry_update_task(pk, app_label, model_name):

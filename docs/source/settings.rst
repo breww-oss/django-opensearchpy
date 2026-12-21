@@ -56,3 +56,12 @@ Default: ``False``
 
 Run indexing (populate and rebuild) in parallel using opensearch-py's parallel_bulk() method.
 Note that some databases (e.g. sqlite) do not play well with this option.
+
+OPENSEARCH_DSL_CELERY_QUEUE
+===========================
+
+Default: ``None``
+
+The Celery queue ``CelerySignalProcessor`` sends its tasks to, for example ``"search"``.
+With the default, Celery's own routing decides. To send other ``apply_async()`` options,
+such as a priority, subclass the processor and override ``get_task_options(task)``.

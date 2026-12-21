@@ -34,3 +34,8 @@ class DEDConfig(AppConfig):
     @classmethod
     def auto_refresh_enabled(cls):
         return getattr(settings, "OPENSEARCH_DSL_AUTO_REFRESH", True)
+
+    @classmethod
+    def celery_queue(cls):
+        """The Celery queue the Celery signal processor's tasks go to, or None for Celery's default routing."""
+        return getattr(settings, "OPENSEARCH_DSL_CELERY_QUEUE", None)

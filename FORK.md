@@ -43,7 +43,7 @@ Continues upstream's line. First Breww release is the next minor above upstream'
 | Our version | Upstream base | Date |
 |---|---|---|
 | 9.1.0 | 9.0 (`49cea31`) | 2026-12-21 |
-| 10.0.0 | 9.0 (`49cea31`) | unreleased: drops Django < 5.2 and Python < 3.12, and changes when and what the signal processors index |
+| 10.0.0 | 9.0 (`49cea31`) | unreleased: drops Django < 5.2 and Python < 3.12, and changes when and what the signal processors index. Saves in a `TestCase` need `captureOnCommitCallbacks(execute=True)`, and celery workers deploy before the code that queues tasks. |
 
 python-semantic-release writes the version, from conventional commits. It counts from a `v9.0.0` tag on the fork point, `49cea31`, which stands for upstream's 9.0 release (upstream never tagged it). The tag has to be pushed before the first release, or the tool counts from 0.0.0. With it in place, the first `feat` commit releases 9.1.0.
 
@@ -113,14 +113,15 @@ None of these were fixed during adoption.
 
 | Python | Django | Processor | Passed | Failed | Skipped |
 |---|---|---|---|---|---|
-| 3.14 | 6.1 | realtime | 145 | 0 | 31 |
-| 3.14 | 6.1 | celery | 145 | 0 | 31 |
-| 3.14 | 5.2 | realtime | 145 | 0 | 31 |
-| 3.14 | 5.2 | celery | 145 | 0 | 31 |
+| 3.14 | 6.1 | realtime | 157 | 0 | 31 |
+| 3.14 | 6.1 | celery | 157 | 0 | 31 |
+| 3.12 | 5.2 | realtime | 157 | 0 | 31 |
+| 3.12 | 5.2 | celery | 157 | 0 | 31 |
 
-- The 20 tests added since the port cover the audit's fixes: index consistency on both processors, the rebuild paths, `get_id_field()`, the registry, `ListField` and `post_index`.
+- The 32 tests added since the port cover the two audits' fixes: index consistency on both processors (proxies, multi-table children, other databases, rows deleted mid-transaction, failing hooks), the rebuild paths and the catch-up, `get_id_field()`, the registry and shared indices, `ListField` and `post_index`.
 - The 31 skips are still the other processor's DocType class.
-- CI also runs Python 3.12 with Django 5.2 (the floor) and Python 3.13 with Django 6.0.
+- Without a server, the 8 `SearchIndexTestCase` tests still fail, as in the baseline.
+- CI also runs Python 3.14 with Django 6.0 and Python 3.15 with Django 6.1.
 
 ## Our changes
 
@@ -159,19 +160,23 @@ None of these were fixed during adoption.
 | `31ac4fe` | fix: let a document without a django model search | Yes - generic. |
 | `68d6bcb` | docs: describe the port and list our fixes over upstream | No - our README and fork record. |
 | `b2f844b` | ci: open the upstream-watch issue in this repository, not upstream's | No - fork maintenance. |
-| `cdd98f0` | build!: require Django 5.2+ and Python 3.12+, and drop six and mock | Possibly - upstream still claims Django 4.2; dropping six would help them, but the floor is our call. |
-| `7b799a6` | fix: let the indexing queryset use prefetch_related on Django 5.0+ | Yes - generic crash fix. |
-| `1713e25` | fix: give post_index receivers the actions that were sent, not a spent generator | Yes - generic. |
-| `5657428` | fix: keep a document's own index settings, share one index per name, and report a missing Django class | Yes - generic; the test registry isolation is ours. |
-| `9a98103` | fix: read a ListField's value once and honour the value to ignore, and match --models app labels in any case | Yes - small and generic. |
-| `9fe1aad` | feat!: keep the index in line with the database on every path | Possibly - it changes the real-time processor's behaviour, so offer it as a discussion first. |
-| `de96b40` | fix: make rebuilds safe on aliased and live indices, and refresh once per populate | Yes - generic; the catch-up pass may want discussing. |
-| `f9deb78` | feat: a get_id_field() hook, so to_queryset() works for documents that override generate_id() | Yes - generic. |
-| `1e5bc9e` | refactor: name the base exception and test helpers for OpenSearch, keeping the old names as aliases | No - part of the rename; the double-suffix fix in the test case is generic. |
-| `a3b794c` | test: restore the settings and document options tests change | Yes - test hygiene. |
-| `fa283f0` | docs: repair the quickstart and Sphinx config, and drop the example project and Read the Docs config | No - mostly port damage; upstream may want the example removed, but that is their call. |
-| `c9edd65` | docs: record the audit fixes in the readme and fork record | No - our README and fork record. |
-| this commit | fix: delete the document of a row deleted while it was being indexed | Yes - generic. |
+| `f9e719a` | build: require Django 5.2+ and Python 3.12+, and drop six and mock | Possibly - upstream still claims Django 4.2; dropping six would help them, but the floor is our call. |
+| `0fa24a3` | fix: let the indexing queryset use prefetch_related on Django 5.0+ | Yes - generic crash fix. |
+| `c05d008` | fix: give post_index receivers the actions that were sent, not a spent generator | Yes - generic. |
+| `d26e1b1` | fix: keep a document's index settings, share one index per name, report a missing Django class | Yes - generic; the test registry isolation is ours. |
+| `b569b73` | fix: read a ListField once, keeping its value to ignore, and match --models app labels in any case | Yes - small and generic. |
+| `db407f5` | feat: keep the index in line with the database on every path | Possibly - it changes the real-time processor's behaviour, so offer it as a discussion first. |
+| `4b1c2fd` | fix: make rebuilds safe on aliased and live indices, and refresh once per populate | Yes - generic; the catch-up pass may want discussing. |
+| `4528677` | feat: a get_id_field() hook, so to_queryset() works for documents that override generate_id() | Yes - generic. |
+| `3ff7bf7` | refactor: name the base exception and test helpers for OpenSearch, keeping the old names as aliases | No - part of the rename; the double-suffix fix in the test case is generic. |
+| `ab867bc` | test: restore the settings and document options tests change | Yes - test hygiene. |
+| `cb365aa` | docs: repair the quickstart and Sphinx config, and drop the example project and Read the Docs config | No - mostly port damage; upstream may want the example removed, but that is their call. |
+| `6e2a78b` | docs: record the audit fixes in the readme and fork record | No - our README and fork record. |
+| `2745055` | fix: delete the document of a row deleted while it was being indexed | Yes - generic. |
+| `946d68b` | ci: install the locked dependencies, and test Django 6.0 on Python 3.14 | No - our CI. |
+| `b725387` | fix: close the gaps a second audit found in the signal processors, rebuilds and shared indices | Yes - mostly generic; the robust hooks and the catch-up want discussing with the earlier processor changes. |
+| `34bc39d` | docs: describe the read-back database, robust hooks, testing with on_commit and the deploy order | No - documents our changes. |
+| this commit | docs: record the second audit's fixes in the fork record | No - our fork record. |
 
 ## Sync history
 

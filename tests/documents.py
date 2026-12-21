@@ -181,6 +181,10 @@ class ArticleWithSlugAsIdDocument(Document):
     def generate_id(cls, article):
         return article.slug
 
+    @classmethod
+    def get_id_field(cls):
+        return "slug"
+
 
 ad_index = AdDocument._index
 car_index = CarDocument._index

@@ -185,6 +185,14 @@ class DocType(DSLDocument):
         """
         return object_instance.pk
 
+    @classmethod
+    def get_id_field(cls):
+        """
+        The model field that holds what generate_id() returns, so search hits can be matched back to their rows
+        (Search.to_queryset()). Override it alongside generate_id().
+        """
+        return "pk"
+
     def _prepare_action(self, object_instance, action):
         return {
             "_op_type": action,

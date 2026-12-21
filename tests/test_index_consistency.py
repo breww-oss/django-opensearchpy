@@ -159,3 +159,20 @@ def test_documents_that_ignore_signals_are_left_alone(django_capture_on_commit_c
     update.assert_not_called()
     delete_task.apply_async.assert_not_called()
     bulk_task.apply_async.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_a_row_deleted_while_it_was_indexed_does_not_come_back():
+    car = make_car("508")
+
+    def delete_meanwhile(rows, action="index", **kwargs):
+        if action == "index":
+            # A delete that commits, and whose own task runs, between the read and the write.
+            Car.objects.filter(pk=car.pk).delete()
+
+    with patch.object(VisibleCarDocument, "update", side_effect=delete_meanwhile) as update:
+        VisibleCarDocument().update_from_database([car.pk])
+
+    [_, (deleted, kwargs)] = [(c.args[0], c.kwargs) for c in update.call_args_list]
+    assert [row.pk for row in deleted] == [car.pk]
+    assert kwargs["action"] == "delete"

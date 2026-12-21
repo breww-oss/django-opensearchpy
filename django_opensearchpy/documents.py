@@ -246,6 +246,12 @@ class DocType(DSLDocument):
 
         if indexed:
             self.update(indexed, **kwargs)
+            # A row deleted between the read and the write would otherwise come back for good: its delete may have
+            # already run.
+            remaining = set(
+                self.django.model._base_manager.filter(pk__in=[obj.pk for obj in indexed]).values_list("pk", flat=True)
+            )
+            excluded.extend(obj for obj in indexed if obj.pk not in remaining)
         if excluded:
             # A row that was never indexed has no document to delete.
             self.update(excluded, action="delete", ignore_status=(404,), **kwargs)

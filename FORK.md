@@ -113,12 +113,12 @@ None of these were fixed during adoption.
 
 | Python | Django | Processor | Passed | Failed | Skipped |
 |---|---|---|---|---|---|
-| 3.14 | 6.1 | realtime | 144 | 0 | 31 |
-| 3.14 | 6.1 | celery | 144 | 0 | 31 |
-| 3.14 | 5.2 | realtime | 144 | 0 | 31 |
-| 3.14 | 5.2 | celery | 144 | 0 | 31 |
+| 3.14 | 6.1 | realtime | 145 | 0 | 31 |
+| 3.14 | 6.1 | celery | 145 | 0 | 31 |
+| 3.14 | 5.2 | realtime | 145 | 0 | 31 |
+| 3.14 | 5.2 | celery | 145 | 0 | 31 |
 
-- The 19 tests added since the port cover the audit's fixes: index consistency on both processors, the rebuild paths, `get_id_field()`, the registry, `ListField` and `post_index`.
+- The 20 tests added since the port cover the audit's fixes: index consistency on both processors, the rebuild paths, `get_id_field()`, the registry, `ListField` and `post_index`.
 - The 31 skips are still the other processor's DocType class.
 - CI also runs Python 3.12 with Django 5.2 (the floor) and Python 3.13 with Django 6.0.
 
@@ -170,7 +170,8 @@ None of these were fixed during adoption.
 | `1e5bc9e` | refactor: name the base exception and test helpers for OpenSearch, keeping the old names as aliases | No - part of the rename; the double-suffix fix in the test case is generic. |
 | `a3b794c` | test: restore the settings and document options tests change | Yes - test hygiene. |
 | `fa283f0` | docs: repair the quickstart and Sphinx config, and drop the example project and Read the Docs config | No - mostly port damage; upstream may want the example removed, but that is their call. |
-| this commit | docs: record the audit fixes in the readme and fork record | No - our README and fork record. |
+| `c9edd65` | docs: record the audit fixes in the readme and fork record | No - our README and fork record. |
+| this commit | fix: delete the document of a row deleted while it was being indexed | Yes - generic. |
 
 ## Sync history
 

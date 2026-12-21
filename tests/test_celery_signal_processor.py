@@ -1,8 +1,8 @@
 from datetime import date
+from unittest.mock import call, patch
 
 import pytest
 from django.apps import apps
-from mock import call, patch
 
 from django_opensearchpy import Document
 from django_opensearchpy.registries import DocumentRegistry

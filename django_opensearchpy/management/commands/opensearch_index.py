@@ -1,12 +1,9 @@
 # Modified by Breww, 2026.
-from __future__ import absolute_import, unicode_literals
-
 from datetime import datetime
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from opensearchpy.connection.connections import connections
-from six.moves import input
 
 from ...registries import registry
 

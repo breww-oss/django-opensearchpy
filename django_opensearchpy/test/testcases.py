@@ -13,7 +13,7 @@ def is_es_online(connection_alias="default"):
         return es.ping()
 
 
-class ESTestCase(object):
+class ESTestCase:
     _index_suffixe = "_ded_test"
 
     def setUp(self):

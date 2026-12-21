@@ -1,10 +1,10 @@
 # Modified by Breww, 2026.
+from io import StringIO
 from unittest import TestCase
+from unittest.mock import DEFAULT, Mock, patch
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from mock import DEFAULT, Mock, patch
-from six import StringIO
 
 from django_opensearchpy import Index
 from django_opensearchpy.management.commands.opensearch_index import Command

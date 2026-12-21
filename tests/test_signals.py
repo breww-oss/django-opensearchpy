@@ -1,7 +1,6 @@
 # Modified by Breww, 2026.
 from unittest import TestCase
-
-from mock import Mock, patch
+from unittest.mock import Mock, patch
 
 from django_opensearchpy.documents import DocType
 from django_opensearchpy.registries import registry

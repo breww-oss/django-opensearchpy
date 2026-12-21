@@ -19,9 +19,12 @@ jobs:
           # What Breww runs.
           - { python: "3.15", django: "6.1", processor: realtime }
           - { python: "3.15", django: "6.1", processor: celery }
-          # A combination upstream supported, so upstream's own tests stay meaningful when we rebase.
-          - { python: "3.13", django: "5.2", processor: realtime }
-          - { python: "3.13", django: "5.2", processor: celery }
+          # The middle of the supported range.
+          - { python: "3.13", django: "6.0", processor: realtime }
+          - { python: "3.13", django: "6.0", processor: celery }
+          # The floor: the oldest Python and Django pyproject.toml claims.
+          - { python: "3.12", django: "5.2", processor: realtime }
+          - { python: "3.12", django: "5.2", processor: celery }
 
     name: py${{ matrix.python }} dj${{ matrix.django }} ${{ matrix.processor }}
 

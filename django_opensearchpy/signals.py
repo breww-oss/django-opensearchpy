@@ -1,11 +1,8 @@
-# encoding: utf-8
 # Modified by Breww, 2026.
 """
 A convenient way to attach django-opensearchpy to Django's signals and
 cause things to index.
 """
-
-from __future__ import absolute_import
 
 from django.apps import apps
 from django.core.exceptions import ImproperlyConfigured, ObjectDoesNotExist
@@ -19,7 +16,7 @@ from .registries import registry
 post_index = Signal()
 
 
-class BaseSignalProcessor(object):
+class BaseSignalProcessor:
     """Base signal processor.
 
     By default, does nothing with signals but provides underlying

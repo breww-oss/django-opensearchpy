@@ -1,18 +1,9 @@
 # -*- coding: utf-8 -*-
 # Modified by Breww, 2026.
-from __future__ import unicode_literals
-
-import django
 from django.db import models
-
-if django.VERSION < (4, 0):
-    from django.utils.translation import ugettext_lazy as _
-else:
-    from django.utils.translation import gettext_lazy as _
-from six import python_2_unicode_compatible
+from django.utils.translation import gettext_lazy as _
 
 
-@python_2_unicode_compatible
 class Car(models.Model):
     TYPE_CHOICES = (
         ("se", "Sedan"),
@@ -46,7 +37,6 @@ COUNTRIES = {
 }
 
 
-@python_2_unicode_compatible
 class Manufacturer(models.Model):
     name = models.CharField(max_length=255, default=_("Test lazy tanslation"))
     country_code = models.CharField(max_length=2)
@@ -63,7 +53,6 @@ class Manufacturer(models.Model):
         return self.name
 
 
-@python_2_unicode_compatible
 class Category(models.Model):
     title = models.CharField(max_length=255)
     slug = models.CharField(max_length=255)
@@ -76,7 +65,6 @@ class Category(models.Model):
         return self.title
 
 
-@python_2_unicode_compatible
 class Ad(models.Model):
     title = models.CharField(max_length=255)
     description = models.TextField()
@@ -92,7 +80,6 @@ class Ad(models.Model):
         return self.title
 
 
-@python_2_unicode_compatible
 class Article(models.Model):
     slug = models.CharField(
         max_length=255,

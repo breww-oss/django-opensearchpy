@@ -1,16 +1,10 @@
 # Modified by Breww, 2026.
 import json
 from unittest import SkipTest, TestCase
+from unittest.mock import Mock, patch
 
-import django
 from django.db import models
-
-if django.VERSION < (4, 0):
-    from django.utils.translation import ugettext_lazy as _
-else:
-    from django.utils.translation import gettext_lazy as _
-
-from mock import Mock, patch
+from django.utils.translation import gettext_lazy as _
 from opensearchpy import GeoPoint, InnerDoc
 
 from django_opensearchpy import fields
@@ -20,7 +14,6 @@ from django_opensearchpy.exceptions import (
     RedeclaredFieldError,
 )
 from django_opensearchpy.registries import registry
-from tests import ES_MAJOR_VERSION
 
 from .models import Article
 
@@ -66,7 +59,7 @@ class CarDocument(DocType):
         doc_type = "car_document"
 
 
-class BaseDocTypeTestCase(object):
+class BaseDocTypeTestCase:
     TARGET_PROCESSOR = None
 
     @classmethod
@@ -150,7 +143,7 @@ class BaseDocTypeTestCase(object):
             doc.to_field("manufacturer", Car._meta.get_field("manufacturer"))
 
     def test_mapping(self):
-        text_type = "string" if ES_MAJOR_VERSION == 2 else "text"
+        text_type = "text"
 
         self.assertEqual(
             CarDocument._doc_type.mapping.to_dict(),

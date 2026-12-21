@@ -58,7 +58,6 @@ def pytest_configure(config):
             "tests",
         ],
         SITE_ID=1,
-        MIDDLEWARE_CLASSES=(),
         OPENSEARCH_DSL={"default": connection},
         DEFAULT_AUTO_FIELD="django.db.models.BigAutoField",
         CELERY_BROKER_URL="memory://localhost/",

@@ -1,8 +1,8 @@
 # Modified by Breww, 2026.
 from unittest import TestCase
+from unittest.mock import patch
 
 from django.conf import settings
-from mock import patch
 
 from django_opensearchpy.indices import Index
 from django_opensearchpy.registries import DocumentRegistry

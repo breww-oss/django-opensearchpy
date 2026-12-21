@@ -90,6 +90,6 @@ The documentation is in [docs/source](docs/source).
 - Complex field type support (ObjectField, NestedField).
 - Index fast using `parallel` indexing.
 - Requirements
-  - Django >= 4.2
-  - Python 3.10 or later
+  - Django 5.2 or later
+  - Python 3.12 or later
   - opensearch-py >= 3.2, < 4

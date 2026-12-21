@@ -5,14 +5,13 @@ from itertools import chain
 
 from django.core.exceptions import ImproperlyConfigured, ObjectDoesNotExist
 from opensearchpy.helpers.utils import AttrDict
-from six import iteritems, iterkeys, itervalues
 
 from django_opensearchpy.exceptions import RedeclaredFieldError
 
 from .apps import DEDConfig
 
 
-class DocumentRegistry(object):
+class DocumentRegistry:
     """
     Registry of models classes to a set of Document classes.
     """
@@ -29,7 +28,7 @@ class DocumentRegistry(object):
         for related in doc_class.django.related_models:
             self._related_models[related].add(doc_class.django.model)
 
-        for idx, docs in iteritems(self._indices):
+        for idx, docs in self._indices.items():
             if index._name == idx._name:
                 docs.add(doc_class)
                 return
@@ -159,24 +158,22 @@ class DocumentRegistry(object):
         """
         if models is not None:
             return set(chain.from_iterable(self._models[model] for model in models if model in self._models))
-        return set(chain.from_iterable(itervalues(self._indices)))
+        return set(chain.from_iterable(self._indices.values()))
 
     def get_models(self):
         """
         Get all models in the registry
         """
-        return set(iterkeys(self._models))
+        return set(self._models.keys())
 
     def get_indices(self, models=None):
         """
         Get all indices in the registry or the indices for a list of models
         """
         if models is not None:
-            return set(
-                indice for indice, docs in iteritems(self._indices) for doc in docs if doc.django.model in models
-            )
+            return set(indice for indice, docs in self._indices.items() for doc in docs if doc.django.model in models)
 
-        return set(iterkeys(self._indices))
+        return set(self._indices.keys())
 
     def __contains__(self, model):
         """

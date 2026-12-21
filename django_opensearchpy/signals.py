@@ -5,7 +5,7 @@ cause things to index.
 """
 
 from django.apps import apps
-from django.core.exceptions import ImproperlyConfigured, ObjectDoesNotExist
+from django.core.exceptions import ImproperlyConfigured
 from django.db import models, router, transaction
 from django.dispatch import Signal
 
@@ -16,11 +16,20 @@ from .registries import registry
 post_index = Signal()
 
 
+def delete_documents(doc, actions):
+    """
+    Send these delete actions for ``doc``. Deleting a document the index doesn't hold comes back 404, but
+    absent is the state asked for.
+    """
+    kwargs = {"refresh": doc.django.auto_refresh} if doc.django.auto_refresh else {}
+    doc()._bulk(actions, parallel=DEDConfig.parallel_enabled(), ignore_status=(404,), **kwargs)
+
+
 class BaseSignalProcessor:
     """Base signal processor.
 
-    By default, does nothing with signals but provides underlying
-    functionality.
+    Keeps the index in line with the database. Every change waits for the transaction to commit, so a
+    rolled-back write never reaches the index, and reads the rows back so the index holds what was committed.
     """
 
     def __init__(self, connections):
@@ -56,25 +65,63 @@ class BaseSignalProcessor:
     def handle_save(self, sender, instance, **kwargs):
         """Handle save.
 
-        Given an individual model instance, update the object in the index.
-        Update the related objects either.
+        Once the transaction commits, bring the instance's documents, and the documents that embed it through
+        related_models, in line with the database.
         """
-        registry.update(instance)
-        registry.update_related(instance)
+        if not DEDConfig.autosync_enabled():
+            return
+        indexed = registry.get_indexed_models(type(instance))
+        related = registry.get_related_models(type(instance))
+        if not (indexed or related):
+            return
+
+        pk = instance.pk
+
+        def update_on_commit():
+            for model in indexed:
+                registry.update_from_database(model, [pk])
+            if related:
+                for model, pks in registry.get_related_rows(instance).items():
+                    registry.update_from_database(model, pks)
+
+        transaction.on_commit(update_on_commit, using=instance._state.db)
 
     def handle_pre_delete(self, sender, instance, **kwargs):
         """Handle removing of instance object from related models instance.
-        We need to do this before the real delete otherwise the relation
-        doesn't exists anymore and we can't get the related models instance.
+
+        The related rows are found now, while the relation still exists, and reindexed once the delete commits.
         """
-        registry.delete_related(instance)
+        if not DEDConfig.autosync_enabled():
+            return
+        rows = registry.get_related_rows(instance)
+        if not rows:
+            return
+
+        def update_on_commit():
+            for model, pks in rows.items():
+                registry.update_from_database(model, pks)
+
+        transaction.on_commit(update_on_commit, using=instance._state.db)
 
     def handle_delete(self, sender, instance, **kwargs):
         """Handle delete.
 
-        Given an individual model instance, delete the object from index.
+        Given an individual model instance, delete its documents once the delete commits.
         """
-        registry.delete(instance, raise_on_error=False)
+        if not DEDConfig.autosync_enabled():
+            return
+
+        for doc in registry.get_documents(models=registry.get_indexed_models(type(instance))):
+            if doc.django.ignore_signals:
+                continue
+            # Built now, while the instance still has its pk.
+            actions = list(doc().get_actions([instance], "delete"))
+            if actions:
+                self.queue_delete(doc, actions, using=instance._state.db)
+
+    def queue_delete(self, doc, actions, using=None):
+        # Sent now, a rolled-back delete would drop a live row out of the index.
+        transaction.on_commit(lambda: delete_documents(doc, actions), using=using)
 
 
 class RealTimeSignalProcessor(BaseSignalProcessor):
@@ -107,25 +154,12 @@ except ImportError:
     pass
 else:
 
-    def task_options():
-        """
-        The apply_async() options every task this package dispatches is sent with.
-        OPENSEARCH_DSL_CELERY_QUEUE names the queue; without it Celery's own routing applies.
-        """
-        queue = DEDConfig.celery_queue()
-        return {"queue": queue} if queue else {}
-
     class CelerySignalProcessor(RealTimeSignalProcessor):
         """Celery signal processor.
 
-        Allows automatic updates on the index as delayed background tasks using
-        Celery.
-
-        NB: We cannot process deletes as background tasks.
-        By the time the Celery worker would pick up the delete job, the
-        model instance would already deleted. We can get around this by
-        setting Celery to use `pickle` and sending the object to the worker,
-        but using `pickle` opens the application up to security concerns.
+        Makes the same changes as the real-time processor, in Celery tasks sent once the transaction commits.
+        Saves send a primary key and the task reads the row back. Deletes send the delete actions, built while
+        the instance still has its pk, because the row is gone by the time a worker runs.
         """
 
         def handle_save(self, sender, instance, **kwargs):
@@ -134,38 +168,42 @@ else:
             Given an individual model instance, update the object in the index.
             Update the related objects either.
             """
-            model = instance.__class__
-            indexed = model in registry._models
-            related = model in registry._related_models
+            if not DEDConfig.autosync_enabled():
+                return
+            indexed = registry.get_indexed_models(type(instance))
+            related = registry.get_related_models(type(instance))
             if not (indexed or related):
                 return
 
             pk = instance.pk
-            app_label = instance._meta.app_label
-            model_name = model.__name__
 
             def dispatch_on_commit():
                 # A worker started before the commit would read the row as it was.
-                if indexed:
-                    self.dispatch(self.registry_update_task, pk, app_label, model_name)
+                for model in indexed:
+                    self.dispatch(self.registry_update_task, pk, model._meta.app_label, model.__name__)
                 if related:
-                    self.dispatch(self.registry_update_related_task, pk, app_label, model_name)
+                    self.dispatch(
+                        self.registry_update_related_task, pk, instance._meta.app_label, type(instance).__name__
+                    )
 
             transaction.on_commit(dispatch_on_commit, using=instance._state.db)
 
         def get_task_options(self, task):
             """
             The apply_async() options for ``task``. Override to add your own, such as a priority.
+            OPENSEARCH_DSL_CELERY_QUEUE names the queue; without it Celery's own routing applies.
             """
-            return task_options()
+            queue = DEDConfig.celery_queue()
+            return {"queue": queue} if queue else {}
 
         def dispatch(self, task, *args):
             task.apply_async(args=args, **self.get_task_options(task))
 
-        def queue_bulk_reindex(self, model, pks, chunk_size=None):
+        def queue_bulk_reindex(self, model, pks, chunk_size=None, using=None, related=False):
             """
-            Reindex the rows of ``model`` with these primary keys once the transaction commits, in bulk tasks
-            of at most ``chunk_size`` keys (OPENSEARCH_DSL_BULK_REINDEX_CHUNK_SIZE by default).
+            Reindex the rows of ``model`` with these primary keys once the transaction on ``using`` commits, in
+            bulk tasks of at most ``chunk_size`` keys (OPENSEARCH_DSL_BULK_REINDEX_CHUNK_SIZE by default).
+            With ``related``, the documents that embed those rows through related_models are reindexed too.
             """
             pks = list(pks)
             if not pks:
@@ -173,14 +211,16 @@ else:
             chunk_size = chunk_size or DEDConfig.bulk_reindex_chunk_size()
             app_label = model._meta.app_label
             model_name = model.__name__
+            # Only sent when set, so tasks queued by an older release still match the signature.
+            extra = (True,) if related else ()
 
             def dispatch_on_commit():
                 for start in range(0, len(pks), chunk_size):
                     self.dispatch(
-                        self.bulk_registry_update_task, pks[start : start + chunk_size], app_label, model_name
+                        self.bulk_registry_update_task, pks[start : start + chunk_size], app_label, model_name, *extra
                     )
 
-            transaction.on_commit(dispatch_on_commit, using=router.db_for_write(model))
+            transaction.on_commit(dispatch_on_commit, using=using or router.db_for_write(model))
 
         def queue_related_reindex(self, instance):
             """
@@ -189,21 +229,8 @@ else:
             if not DEDConfig.autosync_enabled():
                 return
 
-            for doc in registry.get_related_documents(instance):
-                try:
-                    related = doc().get_instances_from_related(instance)
-                except ObjectDoesNotExist:
-                    continue
-
-                if related is None:
-                    continue
-                if isinstance(related, models.Model):
-                    pks = [related.pk]
-                elif isinstance(related, models.QuerySet):
-                    pks = related.values_list("pk", flat=True)
-                else:
-                    pks = [obj.pk for obj in related]
-                self.queue_bulk_reindex(doc.django.model, dict.fromkeys(pks))
+            for model, pks in registry.get_related_rows(instance).items():
+                self.queue_bulk_reindex(model, pks, using=instance._state.db)
 
         def handle_pre_delete(self, sender, instance, **kwargs):
             """Handle removing of instance object from related models instance.
@@ -211,13 +238,6 @@ else:
             doesn't exists anymore and we can't get the related models instance.
             """
             self.prepare_registry_delete_related_task(instance)
-
-        def handle_delete(self, sender, instance, **kwargs):
-            """Handle delete.
-
-            Given an individual model instance, delete the object from index.
-            """
-            self.prepare_registry_delete_task(instance)
 
         def prepare_registry_delete_related_task(self, instance):
             """
@@ -231,16 +251,7 @@ else:
             """
             Queue the deletion of this instance's own documents, for once the delete has committed.
             """
-            if not DEDConfig.autosync_enabled():
-                return
-
-            for doc in registry.get_documents(models=[instance.__class__]):
-                if doc.django.ignore_signals:
-                    continue
-                # Built now, while the instance still has its pk.
-                actions = list(doc().get_actions([instance], "delete"))
-                if actions:
-                    self.queue_delete(doc, actions, using=instance._state.db)
+            self.handle_delete(None, instance)
 
         def queue_delete(self, doc, actions, using=None):
             doc_path = "{}.{}".format(doc.__module__, doc.__qualname__)
@@ -265,10 +276,7 @@ else:
                 doc = docs[doc_path]
             except KeyError:
                 raise LookupError("No registered document is named {}.".format(doc_path))
-            # Deleting a document the index doesn't hold comes back 404, but absent is the state asked for.
-            # Index actions still raise on a 404, where it means the index itself has gone.
-            ignore_status = (404,) if actions and all(action["_op_type"] == "delete" for action in actions) else ()
-            doc()._bulk(actions, parallel=DEDConfig.parallel_enabled(), ignore_status=ignore_status)
+            delete_documents(doc, actions)
 
         @shared_task()
         def registry_update_task(pk, app_label, model_name):
@@ -278,20 +286,7 @@ else:
             except LookupError:
                 return
 
-            queryset = model._default_manager.all()
-            # Read in the same query as the row, so a relation deleted meanwhile can't go missing mid-prepare.
-            select_related = {
-                name for doc in registry.get_documents(models=[model]) for name in doc.django.select_related
-            }
-            if select_related:
-                queryset = queryset.select_related(*sorted(select_related))
-
-            try:
-                instance = queryset.get(pk=pk)
-            except model.DoesNotExist:
-                # Deleted after the save that queued this; the delete removes it from the index.
-                return
-            registry.update(instance)
+            registry.update_from_database(model, [pk], parallel=DEDConfig.parallel_enabled())
 
         @shared_task()
         def registry_update_related_task(pk, app_label, model_name):
@@ -302,15 +297,19 @@ else:
                 return
 
             try:
-                instance = model._default_manager.get(pk=pk)
+                # The base manager, so a row the default manager filters out still refreshes what embeds it.
+                instance = model._base_manager.get(pk=pk)
             except model.DoesNotExist:
                 return
             # Not registry.update_related(), which prepares every related row in this one task, unchunked.
             active_processor().queue_related_reindex(instance)
 
         @shared_task()
-        def bulk_registry_update_task(pks, app_label, model_name):
-            """Reindex the rows of a model with these primary keys, one bulk request per document."""
+        def bulk_registry_update_task(pks, app_label, model_name, related=False):
+            """
+            Bring the documents of a model's rows with these primary keys in line with the database, one bulk
+            request per document. With ``related``, queue the documents that embed those rows too.
+            """
             if not DEDConfig.autosync_enabled():
                 return
 
@@ -319,15 +318,11 @@ else:
             except LookupError:
                 return
 
-            for doc in registry.get_documents(models=[model]):
-                if doc.django.ignore_signals:
-                    continue
-                doc_instance = doc()
-                # The document's own queryset decides which rows belong in the index.
-                queryset = doc_instance.get_queryset().filter(pk__in=pks)
-                if doc.django.select_related:
-                    queryset = queryset.select_related(*doc.django.select_related)
-                doc_instance.update(queryset, parallel=DEDConfig.parallel_enabled())
+            registry.update_from_database(model, pks, parallel=DEDConfig.parallel_enabled())
+            if related and registry.get_related_models(model):
+                processor = active_processor()
+                for instance in model._base_manager.filter(pk__in=pks):
+                    processor.queue_related_reindex(instance)
 
     def active_processor():
         """The CelerySignalProcessor OPENSEARCH_DSL_SIGNAL_PROCESSOR names."""
@@ -339,9 +334,10 @@ else:
             )
         return processor
 
-    def queue_bulk_reindex(model, pks, *, chunk_size=None):
+    def queue_bulk_reindex(model, pks, *, chunk_size=None, using=None):
         """
-        Reindex the rows of ``model`` with these primary keys through Celery, once the transaction commits.
-        Call it after writes that send no post_save, such as QuerySet.update() and bulk_update().
+        Reindex the rows of ``model`` with these primary keys through Celery, once the transaction on ``using``
+        commits, along with the documents that embed them through related_models. Call it after writes that
+        send no post_save, such as QuerySet.update() and bulk_update().
         """
-        active_processor().queue_bulk_reindex(model, pks, chunk_size=chunk_size)
+        active_processor().queue_bulk_reindex(model, pks, chunk_size=chunk_size, using=using, related=True)

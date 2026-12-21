@@ -29,6 +29,12 @@ class Car(models.Model):
         return self.name
 
 
+class CarProxy(Car):
+    class Meta:
+        app_label = "tests"
+        proxy = True
+
+
 COUNTRIES = {
     "FR": "France",
     "UK": "United Kingdom",

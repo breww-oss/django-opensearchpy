@@ -219,6 +219,29 @@ class DocType(DSLDocument):
         """
         return True
 
+    def update_from_database(self, pks, **kwargs):
+        """
+        Bring the documents of the rows with these primary keys in line with the database: index the rows
+        get_queryset() returns and should_index_object() accepts, and delete the documents of the rest.
+        A row that no longer exists is left to the delete signal, which knows its document's id.
+        """
+        pks = list(pks)
+        queryset = self.get_queryset().filter(pk__in=pks)
+        if self.django.select_related:
+            queryset = queryset.select_related(*self.django.select_related)
+
+        indexed, excluded = [], []
+        for obj in queryset:
+            (indexed if self.should_index_object(obj) else excluded).append(obj)
+        found = [obj.pk for obj in indexed + excluded]
+        excluded.extend(self.django.model._base_manager.filter(pk__in=pks).exclude(pk__in=found))
+
+        if indexed:
+            self.update(indexed, **kwargs)
+        if excluded:
+            # A row that was never indexed has no document to delete.
+            self.update(excluded, action="delete", ignore_status=(404,), **kwargs)
+
     def update(self, thing, refresh=None, action="index", parallel=False, **kwargs):
         """
         Update each document in OpenSearch for a model, iterable of models or queryset

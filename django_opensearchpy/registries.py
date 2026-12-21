@@ -4,6 +4,7 @@ from copy import deepcopy
 from itertools import chain
 
 from django.core.exceptions import ImproperlyConfigured, ObjectDoesNotExist
+from django.db.models import Model, QuerySet
 from opensearchpy import Index as DSLIndex
 from opensearchpy.helpers.utils import AttrDict
 
@@ -93,14 +94,35 @@ class DocumentRegistry:
 
         return document
 
+    @staticmethod
+    def _matching(model, registered):
+        """
+        The models in ``registered`` that a ``model`` instance's signals stand for: the model itself, the
+        concrete model of a proxy, the parents of a multi-table child, and proxies of any of those.
+        """
+        concrete = model._meta.concrete_model
+        family = {concrete, *concrete._meta.get_parent_list()}
+        return [candidate for candidate in registered if candidate._meta.concrete_model in family]
+
+    def get_indexed_models(self, model):
+        """The registered models whose documents a save or delete of a ``model`` instance changes."""
+        return self._matching(model, self._models)
+
+    def get_related_models(self, model):
+        """The models listed in some document's related_models that a ``model`` instance stands for."""
+        return self._matching(model, self._related_models)
+
     def get_related_documents(self, instance):
         """
         The Document classes that list ``instance``'s model in their ``Django.related_models``.
         """
-        for model in self._related_models.get(instance.__class__, []):
-            for doc in self._models[model]:
-                if instance.__class__ in doc.django.related_models:
-                    yield doc
+        seen = set()
+        for related_model in self.get_related_models(type(instance)):
+            for model in self._related_models[related_model]:
+                for doc in self._models[model]:
+                    if related_model in doc.django.related_models and doc not in seen:
+                        seen.add(doc)
+                        yield doc
 
     # Upstream's name, kept for code that already calls it.
     _get_related_doc = get_related_documents
@@ -113,6 +135,8 @@ class DocumentRegistry:
             return
 
         for doc in self.get_related_documents(instance):
+            if doc.django.ignore_signals:
+                continue
             doc_instance = doc()
             try:
                 related = doc_instance.get_instances_from_related(instance)
@@ -130,6 +154,8 @@ class DocumentRegistry:
             return
 
         for doc in self.get_related_documents(instance):
+            if doc.django.ignore_signals:
+                continue
             doc_instance = doc(related_instance_to_ignore=instance)
             try:
                 related = doc_instance.get_instances_from_related(instance)
@@ -147,10 +173,47 @@ class DocumentRegistry:
         if not DEDConfig.autosync_enabled():
             return
 
-        if instance.__class__ in self._models:
-            for doc in self._models[instance.__class__]:
+        for model in self.get_indexed_models(type(instance)):
+            for doc in self._models[model]:
                 if not doc.django.ignore_signals:
                     doc().update(instance, **kwargs)
+
+    def update_from_database(self, model, pks, **kwargs):
+        """
+        Bring the documents of ``model``'s rows with these primary keys in line with the database, for every
+        document whose ignore_signals allows it. See DocType.update_from_database().
+        """
+        if not DEDConfig.autosync_enabled():
+            return
+
+        for doc in self._models.get(model, ()):
+            if not doc.django.ignore_signals:
+                doc().update_from_database(pks, **kwargs)
+
+    def get_related_rows(self, instance):
+        """
+        The rows whose documents embed ``instance`` through related_models, as {model: [pk, ...]}, for the
+        documents whose ignore_signals allows it.
+        """
+        rows = defaultdict(dict)
+        for doc in self.get_related_documents(instance):
+            if doc.django.ignore_signals:
+                continue
+            try:
+                related = doc().get_instances_from_related(instance)
+            except ObjectDoesNotExist:
+                continue
+
+            if related is None:
+                continue
+            if isinstance(related, Model):
+                pks = [related.pk]
+            elif isinstance(related, QuerySet):
+                pks = related.values_list("pk", flat=True)
+            else:
+                pks = [obj.pk for obj in related]
+            rows[doc.django.model].update(dict.fromkeys(pks))
+        return {model: list(pks) for model, pks in rows.items()}
 
     def delete(self, instance, **kwargs):
         """

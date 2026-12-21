@@ -1,3 +1,5 @@
+.. Modified by Breww, 2026.
+
 Index
 #####
 
@@ -15,7 +17,7 @@ and also add the `registry.register_document` decorator.
 
     # documents.py
     from elasticsearch.dsl import Index
-    from django_elasticsearch_dsl import Document
+    from django_opensearchpy import Document
     from .models import Car, Manufacturer
 
     # The name of your index
@@ -65,16 +67,16 @@ To do that, you can pass `--parallel` flag while reindexing or populating.
 Signals
 =======
 
-* ``django_elasticsearch_dsl.signals.post_index``
+* ``django_opensearchpy.signals.post_index``
     Sent after document indexing is completed. (not applicable for ``parallel`` indexing).
     Provides the following arguments:
 
     ``sender``
-        A subclass of ``django_elasticsearch_dsl.documents.DocType`` used
+        A subclass of ``django_opensearchpy.documents.DocType`` used
         to perform indexing.
 
     ``instance``
-        A ``django_elasticsearch_dsl.documents.DocType`` subclass instance.
+        A ``django_opensearchpy.documents.DocType`` subclass instance.
 
     ``actions``
         A generator containing document data that were sent to elasticsearch for indexing.

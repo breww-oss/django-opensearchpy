@@ -1,7 +1,9 @@
+.. Modified by Breww, 2026.
+
 Fields
 ######
 
-Once again the ``django_elasticsearch_dsl.fields`` are subclasses of elasticsearch-dsl-py
+Once again the ``django_opensearchpy.fields`` are subclasses of elasticsearch-dsl-py
 fields_. They just add support for retrieving data from django models.
 
 
@@ -39,7 +41,7 @@ like this:
 
     # documents.py
 
-    from django_elasticsearch_dsl import Document, fields
+    from django_opensearchpy import Document, fields
 
     # ... #
 
@@ -118,7 +120,7 @@ You can use an ObjectField or a NestedField.
 
     # documents.py
 
-    from django_elasticsearch_dsl import Document, fields
+    from django_opensearchpy import Document, fields
     from .models import Car, Manufacturer, Ad
 
     @registry.register_document
@@ -242,12 +244,12 @@ mapping on `documents.py` file in the `model_field_class_to_field_class`
 variable. If you need to change the behavior of this mapping, or add mapping
 for your custom field, you can do so by overwriting the classmethod
 `get_model_field_class_to_field_class`. Remember, you need to inherit
-`django_elasticsearch_dsl.fields.DEDField` for your custom field.
+`django_opensearchpy.fields.DEDField` for your custom field.
 Like following
 
 .. code-block:: python
 
-    from django_elasticsearch_dsl.fields import DEDField
+    from django_opensearchpy.fields import DEDField
 
     class MyCustomDEDField(DEDField, ElasticsearchField):
         pass
@@ -262,7 +264,7 @@ Document id
 ===========
 
 The elasticsearch document id (``_id``) is not strictly speaking a field, as it is not
-part of the document itself. The default behavior of ``django_elasticsearch_dsl``
+part of the document itself. The default behavior of ``django_opensearchpy``
 is to use the primary key of the model as the document's id (``pk`` or ``id``).
 Nevertheless, it can sometimes be useful to change this default behavior. For this, one
 can redefine the ``generate_id(cls, instance)`` class method of the ``Document`` class.

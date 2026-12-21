@@ -1,0 +1,121 @@
+# Breww fork record
+
+## Upstream
+
+- Repository: https://github.com/django-es/django-elasticsearch-dsl
+- Licence at fork time: Apache-2.0, per the `LICENSE` file (the evidence conflicts; see [Licence](#licence))
+- Forked-at SHA: `49cea31ca1e6c19eda868c4026f505bbdeffe9f7` ("Bumping version 9.0")
+- Upstream release: 9.0. Upstream has no git tag for it; the PyPI upload of `django-elasticsearch-dsl` 9.0 is dated 2025-07-23 and matches this commit.
+- Fork date: 2026-12-21
+- Upstream registry and package name: `PyPI: django-elasticsearch-dsl`
+
+## Why we forked
+
+Breww is moving its search from Elasticsearch to OpenSearch. elasticsearch-py checks which product it is connected to and refuses OpenSearch, so the package has to move to opensearch-py. We also carry several generic signal-processor fixes that make it safe for production use.
+
+It was not proposed upstream. Upstream has been quiet since July 2025, and an OpenSearch port doesn't belong in an Elasticsearch package. The generic fixes are candidates to offer upstream; the delete fix relates to upstream PR [#473](https://github.com/django-es/django-elasticsearch-dsl/pull/473).
+
+## Licence
+
+- **Verdict:** `PROCEED WITH OBLIGATIONS`. Class: permissive with a NOTICE duty (Apache-2.0).
+- The licence audit returned `STOP - EVIDENCE CONFLICT`, because the three sources disagree:
+  1. **`LICENSE` file** at `49cea31`: "Apache Software License 2.0 ... Licensed under the Apache License, Version 2.0", Copyright (c) 2016, Sabre. There is no `NOTICE` file upstream.
+  2. **PyPI metadata** for `django-elasticsearch-dsl` 9.0: the `license` field says "Apache Software License 2.0", but the classifier says "License :: OSI Approved :: BSD License".
+  3. **GitHub's SPDX id**: `NOASSERTION` ("Other").
+- **Decision:** treat the package as Apache-2.0, per its `LICENSE` file, and carry Apache-2.0's obligations. Decided by Luke, Breww's CTO, on 2026-12-21.
+- **Consumer scope:** web SaaS backend only. Apache-2.0 places no restriction on that scope.
+- **Obligations:**
+  - Keep `LICENSE` exactly as upstream wrote it.
+  - Keep `NOTICE`, which records that Breww modified the work (2026).
+  - Put a short `Modified by Breww, 2026.` notice in the header of every file a Breww commit modifies (Apache-2.0 §4(b)).
+
+## Naming
+
+- Distribution name: `django-opensearchpy` (PyPI)
+- Import name: `django_opensearchpy`
+- Rename depth: **full rename**. The module directory and every internal import changed, so this is not a drop-in replacement for `django_elasticsearch_dsl`; the README says so. It also lets both packages be installed side by side while a project migrates.
+- The settings (`ELASTICSEARCH_DSL*` to `OPENSEARCH_DSL*`) and the management command (`search_index` to `opensearch_index`) are renamed by the OpenSearch port, not here.
+
+## Versions
+
+Continues upstream's line. First Breww release is the next minor above upstream's last.
+
+| Our version | Upstream base | Date |
+|---|---|---|
+| 9.1.0 | 9.0 (`49cea31`) | unreleased |
+
+python-semantic-release writes the version, from conventional commits. It counts from a `v9.0.0` tag on the fork point, `49cea31`, which stands for upstream's 9.0 release (upstream never tagged it). The tag has to be pushed before the first release, or the tool counts from 0.0.0. With it in place, the first `feat` commit releases 9.1.0.
+
+## Test baseline
+
+### As adopted (upstream's runner)
+
+Upstream's runner is tox driving `runtests.py` (Django's test runner). Everything below ran upstream's suite completely unchanged, on Python 3.13.15 with Django 5.2.20 and celery 5.7.0, in a fresh virtualenv created by uv, on 2026-12-21.
+
+**1. `python -m tox -e py313-dj52` with no search server (no `--elasticsearch` flag).**
+The suite cannot build a client: without `--elasticsearch`, `runtests.py` passes `basic_auth=(None, None)`, which elasticsearch-py 9 rejects with `TypeError: sequence item 0: expected str instance, NoneType found`. Ran 96: 5 failures, 25 errors, 1 skipped, and `tests.test_integration` failed to import. This is not a usable mode; upstream's CI always passes `--elasticsearch`.
+
+**2. `python -m tox -e py313-dj52 -- --elasticsearch --signal-processor {realtime,celery}`, no server reachable.**
+Unit tests only: the integration tests skip themselves ("Elasticsearch is offline").
+
+| Client | Processor | Ran | Passed | Failed | Errors | Skipped |
+|---|---|---|---|---|---|---|
+| elasticsearch 9.0.5 | realtime | 110 | 87 | 0 | 8 | 15 |
+| elasticsearch 9.0.5 | celery | 110 | 87 | 0 | 8 | 15 |
+| elasticsearch 9.6.2 (what upstream's range resolves to today) | realtime | 110 | 78 | 8 | 9 | 15 |
+| elasticsearch 9.6.2 | celery | 110 | 78 | 8 | 9 | 15 |
+
+- The 8 errors with either client are `tests.test_commands.SearchIndexTestCase`: `test_create_all_indices`, `test_delete_foo_index`, `test_force_delete_all_indices`, `test_force_delete_bar_model_c_index`, `test_populate_all_doc_type`, `test_populate_all_doc_type_refresh`, `test_rebuild_indices`, `test_rebuild_indices_aborted`. Each needs a live server, because `search_index` lists aliases before it does anything.
+- The extra failures with elasticsearch 9.6.2 are client drift: `DocType.prepare()` returns `{}` under the newer DSL. In `tests.test_documents.{RealTime,Celery}DocTypeTestCase`, `test_init_prepare_correct`, `test_init_prepare_results`, `test_innerdoc_prepare`, `test_model_instance_iterable_update`, `test_model_instance_update`, `test_prepare`, `test_prepare_ignore_dsl_base_field` and `test_should_index_object_working_perfectly` fail, and `test_custom_generate_id_is_called` errors.
+- The 15 skips are the `tests.test_integration.IntegrationTestCase` tests.
+- In every run, the DocType tests for the *other* signal processor (31 tests in `RealTimeDocTypeTestCase` or `CeleryDocTypeTestCase`) are skipped as a class in `setUpClass`. Django reports that as one extra skip outside the "Ran" count ("Ran 110 ... skipped=16" above is 15 tests plus that class), so it is left out of these tables.
+
+**3. The same command against a local Elasticsearch 9.0.8 (single node, security off).**
+
+| Client | Processor | Ran | Passed | Failed | Errors | Skipped |
+|---|---|---|---|---|---|---|
+| elasticsearch 9.0.5 | realtime | 110 | 110 | 0 | 0 | 0 |
+| elasticsearch 9.0.5 | celery | 110 | 107 | 0 | 3 | 0 |
+| elasticsearch 9.6.2 | realtime | 110 | 89 | 17 | 4 | 0 |
+| elasticsearch 9.6.2 | celery | 110 | 89 | 17 | 4 | 0 |
+
+- **Pre-existing failure, celery processor:** `IntegrationTestCase.test_related_docs_are_updated`, `test_m2m_related_docs_are_updated` and `test_related_docs_with_prepare_are_updated` error with `ModuleNotFoundError: No module named 'CarDocument'`. `CelerySignalProcessor.registry_delete_task` calls `import_module()` on a class name and refers to an undefined `bulk_data`. This is the bug upstream PR #473 addresses.
+- With elasticsearch 9.6.2, the drift failures above appear, plus 9 `IntegrationTestCase` failures caused by the same empty `prepare()`: `test_custom_document_id`, `test_default_document_id`, `test_doc_to_dict`, `test_filter_queryset`, `test_get_doc_with_many_to_many_relationships`, `test_get_doc_with_relationships`, `test_get_doc_with_reverse_relationships`, `test_queryset_iterator_queries` and `test_to_queryset`.
+
+None of these were fixed during adoption.
+
+### After standardisation
+
+- Command: `uv run pytest --elasticsearch --signal-processor {realtime,celery}` (pytest 9 with pytest-django). `conftest.py` reproduces `runtests.py`'s settings and its flags, so the old invocation carries over one-to-one; `tox.ini`, `runtests.py` and `requirements_test.txt` are gone.
+- The migration was config-only. No test file changed.
+- Compared test by test with the Django runner (elasticsearch 9.0.5, realtime, no server, run with verbosity 2): the outcomes are **identical**. 87 passed, 8 errors (the same 8 `SearchIndexTestCase` tests, reported by pytest as failures) and 15 skipped.
+- The one difference is in the counts, not the outcomes. pytest reports the other processor's DocType class as 31 skipped tests (46 skipped in total), where Django reported it as one skipped `setUpClass`.
+
+## Our changes
+
+| Commit | What | Upstream this? |
+|---|---|---|
+| `6842b6f` | docs: add the fork record | No - Breww fork bookkeeping. |
+| `cf6e4b4` | build: lint and format with ruff | No - our tooling standard. |
+| `fc3179d` | style: format the tree with ruff format | No - reformatting only; it would conflict with upstream's open work. |
+| `7c2dee4` | build: move the packaging metadata into pyproject.toml | Possibly - a pyproject.toml build would help upstream too, but it is not worth proposing on its own. |
+| `543e529` | test: standardise the suite on pytest | No - our tooling standard. |
+| `ef41025` | docs: convert the readme to markdown | No - needed for our header only. |
+| `f650f55` | docs: add the Breww fork header to the readme | No - Breww-specific. |
+| `eec5b88` | docs: add security, contributing and pull request templates | No - Breww's community files. |
+| `00c3970` | build: publish as django-opensearchpy | No - the rename is what makes this a separate package. |
+| `45853e8` | build: continue upstream's version line at 9.1.0 | No - our release process. |
+| `a8b89cc` | docs: start the changelog at the fork point | No - our changelog. |
+| `e83c1e6` | ci: run the tests on github actions | No - our CI. |
+| `9497122` | ci: publish to pypi via trusted publishing | No - our release process. |
+| `d615b2a` | ci: open an issue when upstream moves ahead | No - fork maintenance. |
+| `e11ec8e` | ci: keep dependencies current with renovate | No - fork maintenance. |
+| `36ce56b` | docs: record our modifications in NOTICE | No - Apache-2.0 obligations for our modifications. |
+| this commit | docs: repair links to files the adoption removed | No - fixes our own adoption changes. |
+
+## Sync history
+
+Our Breww commits are rebased onto upstream and the default branch is force-updated on every sync - never merged. Expect rewritten history here.
+
+| Date | Synced to | Licence re-check | Test delta |
+|---|---|---|---|

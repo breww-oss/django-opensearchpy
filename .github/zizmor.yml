@@ -1,0 +1,5 @@
+rules:
+  # Would move publish.yml's call of test.yml to the newer `$/` self-repository syntax. The publish
+  # workflow only runs on master, so a change to how it calls the tests can't be tried in a pull request.
+  self-repository:
+    disable: true

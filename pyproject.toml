@@ -1,0 +1,112 @@
+[build-system]
+requires = ["hatchling>=1.32.4,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "django-opensearchpy"
+# Written by python-semantic-release; never edited by hand.
+version = "9.1.0"
+description = "Wrapper around elasticsearch-dsl-py for django models"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Breww team", email = "hello@breww.com" },
+    { name = "Sabricot" },
+]
+keywords = ["django", "elasticsearch", "elasticsearch-dsl"]
+dependencies = [
+    "elasticsearch>=9.0.0,<10.0.0",
+    "six",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: Django",
+    "Framework :: Django :: 4.2",
+    "Framework :: Django :: 5.0",
+    "Framework :: Django :: 5.1",
+    "Framework :: Django :: 5.2",
+    "Intended Audience :: Developers",
+    "Natural Language :: English",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
+
+[project.optional-dependencies]
+celery = ["celery>=5.5.3"]
+
+[project.urls]
+Homepage = "https://github.com/breww-oss/django-opensearchpy"
+Source = "https://github.com/breww-oss/django-opensearchpy"
+Changelog = "https://github.com/breww-oss/django-opensearchpy/blob/master/CHANGELOG.md"
+Issues = "https://github.com/breww-oss/django-opensearchpy/issues"
+Upstream = "https://github.com/django-es/django-elasticsearch-dsl"
+
+[tool.hatch.build.targets.wheel]
+packages = ["django_opensearchpy"]
+
+[tool.hatch.build.targets.sdist]
+include = ["django_opensearchpy", "tests", "README.md", "CHANGELOG.md", "HISTORY.rst", "AUTHORS.rst", "LICENSE", "NOTICE"]
+
+[dependency-groups]
+dev = [
+    "django>=4.2",
+    "pytest>=8.3",
+    "pytest-django>=4.9",
+    "mock>=5.2.0",
+    "Pillow>=11.0.0",
+    "celery>=5.5.3",
+    "ruff==0.17.7",
+    "python-semantic-release>=10,<11",
+    "zizmor==1.33.1; python_version >= '3.11'",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["docs/source/conf.py"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "W", "I"]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401", "F403"]
+# registry_delete_task refers to an undefined name. That is upstream's bug, kept as it arrived until it is fixed in its own commit.
+"django_opensearchpy/signals.py" = ["F821"]
+
+[tool.semantic_release]
+version_toml = ["pyproject.toml:project.version"]
+version_variables = ["django_opensearchpy/__init__.py:__version__"]
+tag_format = "v{version}"
+# Releases continue upstream's 9.x line. They count from the v9.0.0 tag on the fork point (49cea31), so the first feat releases 9.1.0.
+allow_zero_version = false
+# A non-releasing type with [skip ci], so the release commit never triggers another release.
+commit_message = "chore(release): {version} [skip ci]"
+# uv.lock records the project's own version, so it moves with pyproject.toml or the next `uv sync --locked` fails.
+build_command = """
+    uv lock --upgrade-package "$PACKAGE_NAME"
+    git add uv.lock
+    uv build
+"""
+
+[tool.semantic_release.branches.master]
+match = "master"
+prerelease = false
+
+[tool.semantic_release.changelog]
+mode = "update"
+insertion_flag = "<!-- version list -->"
+
+[tool.semantic_release.changelog.default_templates]
+changelog_file = "CHANGELOG.md"
+
+[tool.semantic_release.remote]
+type = "github"

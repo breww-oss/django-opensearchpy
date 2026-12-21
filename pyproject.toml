@@ -45,6 +45,21 @@ packages = ["django_elasticsearch_dsl"]
 [tool.hatch.build.targets.sdist]
 include = ["django_elasticsearch_dsl", "tests", "README.rst", "HISTORY.rst", "AUTHORS.rst", "LICENSE"]
 
+[dependency-groups]
+dev = [
+    "django>=4.2",
+    "pytest>=8.3",
+    "pytest-django>=4.9",
+    "mock>=5.2.0",
+    "Pillow>=11.0.0",
+    "celery>=5.5.3",
+    "ruff==0.17.7",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
 [tool.ruff]
 line-length = 120
 extend-exclude = ["docs/source/conf.py"]

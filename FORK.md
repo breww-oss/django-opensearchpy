@@ -54,28 +54,36 @@ Unit tests only: the integration tests skip themselves ("Elasticsearch is offlin
 
 | Client | Processor | Ran | Passed | Failed | Errors | Skipped |
 |---|---|---|---|---|---|---|
-| elasticsearch 9.0.5 | realtime | 110 | 86 | 0 | 8 | 16 |
-| elasticsearch 9.0.5 | celery | 110 | 86 | 0 | 8 | 16 |
-| elasticsearch 9.6.2 (what upstream's range resolves to today) | realtime | 110 | 77 | 8 | 9 | 16 |
-| elasticsearch 9.6.2 | celery | 110 | 77 | 8 | 9 | 16 |
+| elasticsearch 9.0.5 | realtime | 110 | 87 | 0 | 8 | 15 |
+| elasticsearch 9.0.5 | celery | 110 | 87 | 0 | 8 | 15 |
+| elasticsearch 9.6.2 (what upstream's range resolves to today) | realtime | 110 | 78 | 8 | 9 | 15 |
+| elasticsearch 9.6.2 | celery | 110 | 78 | 8 | 9 | 15 |
 
 - The 8 errors with either client are `tests.test_commands.SearchIndexTestCase`: `test_create_all_indices`, `test_delete_foo_index`, `test_force_delete_all_indices`, `test_force_delete_bar_model_c_index`, `test_populate_all_doc_type`, `test_populate_all_doc_type_refresh`, `test_rebuild_indices`, `test_rebuild_indices_aborted`. Each needs a live server, because `search_index` lists aliases before it does anything.
 - The extra failures with elasticsearch 9.6.2 are client drift: `DocType.prepare()` returns `{}` under the newer DSL. In `tests.test_documents.{RealTime,Celery}DocTypeTestCase`, `test_init_prepare_correct`, `test_init_prepare_results`, `test_innerdoc_prepare`, `test_model_instance_iterable_update`, `test_model_instance_update`, `test_prepare`, `test_prepare_ignore_dsl_base_field` and `test_should_index_object_working_perfectly` fail, and `test_custom_generate_id_is_called` errors.
-- The 16 skips are the 15 `tests.test_integration.IntegrationTestCase` tests plus one version-gated test.
+- The 15 skips are the `tests.test_integration.IntegrationTestCase` tests.
+- In every run, the DocType tests for the *other* signal processor (31 tests in `RealTimeDocTypeTestCase` or `CeleryDocTypeTestCase`) are skipped as a class in `setUpClass`. Django reports that as one extra skip outside the "Ran" count ("Ran 110 ... skipped=16" above is 15 tests plus that class), so it is left out of these tables.
 
 **3. The same command against a local Elasticsearch 9.0.8 (single node, security off).**
 
 | Client | Processor | Ran | Passed | Failed | Errors | Skipped |
 |---|---|---|---|---|---|---|
-| elasticsearch 9.0.5 | realtime | 110 | 109 | 0 | 0 | 1 |
-| elasticsearch 9.0.5 | celery | 110 | 106 | 0 | 3 | 1 |
-| elasticsearch 9.6.2 | realtime | 110 | 88 | 17 | 4 | 1 |
-| elasticsearch 9.6.2 | celery | 110 | 88 | 17 | 4 | 1 |
+| elasticsearch 9.0.5 | realtime | 110 | 110 | 0 | 0 | 0 |
+| elasticsearch 9.0.5 | celery | 110 | 107 | 0 | 3 | 0 |
+| elasticsearch 9.6.2 | realtime | 110 | 89 | 17 | 4 | 0 |
+| elasticsearch 9.6.2 | celery | 110 | 89 | 17 | 4 | 0 |
 
 - **Pre-existing failure, celery processor:** `IntegrationTestCase.test_related_docs_are_updated`, `test_m2m_related_docs_are_updated` and `test_related_docs_with_prepare_are_updated` error with `ModuleNotFoundError: No module named 'CarDocument'`. `CelerySignalProcessor.registry_delete_task` calls `import_module()` on a class name and refers to an undefined `bulk_data`. This is the bug upstream PR #473 addresses.
 - With elasticsearch 9.6.2, the drift failures above appear, plus 9 `IntegrationTestCase` failures caused by the same empty `prepare()`: `test_custom_document_id`, `test_default_document_id`, `test_doc_to_dict`, `test_filter_queryset`, `test_get_doc_with_many_to_many_relationships`, `test_get_doc_with_relationships`, `test_get_doc_with_reverse_relationships`, `test_queryset_iterator_queries` and `test_to_queryset`.
 
 None of these were fixed during adoption.
+
+### After standardisation
+
+- Command: `uv run pytest --elasticsearch --signal-processor {realtime,celery}` (pytest 9 with pytest-django). `conftest.py` reproduces `runtests.py`'s settings and its flags, so the old invocation carries over one-to-one; `tox.ini`, `runtests.py` and `requirements_test.txt` are gone.
+- The migration was config-only. No test file changed.
+- Compared test by test with the Django runner (elasticsearch 9.0.5, realtime, no server, run with verbosity 2): the outcomes are **identical**. 87 passed, 8 errors (the same 8 `SearchIndexTestCase` tests, reported by pytest as failures) and 15 skipped.
+- The one difference is in the counts, not the outcomes. pytest reports the other processor's DocType class as 31 skipped tests (46 skipped in total), where Django reported it as one skipped `setUpClass`.
 
 ## Our changes
 

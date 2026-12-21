@@ -93,7 +93,7 @@ jobs:
           root = pathlib.Path(django_opensearchpy.__file__).parent
           print(root)
           assert 'site-packages' in root.parts, root
-          for name in ('management/commands/search_index.py', 'test/testcases.py', 'signals.py'):
+          for name in ('management/commands/opensearch_index.py', 'test/testcases.py', 'signals.py'):
               assert (root / name).is_file(), f'{name} is missing from the wheel'
           "
 

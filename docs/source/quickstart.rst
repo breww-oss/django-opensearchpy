@@ -103,9 +103,9 @@ It is required to define ``Document`` class in  ``documents.py`` in your app dir
 Populate
 ========
 
-To create and populate the Elasticsearch index and mapping use the search_index command::
+To create and populate the Elasticsearch index and mapping use the opensearch_index command::
 
-    $ ./manage.py search_index --rebuild
+    $ ./manage.py opensearch_index --rebuild
 
 Now, when you do something like:
 

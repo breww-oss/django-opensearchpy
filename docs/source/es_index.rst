@@ -54,7 +54,7 @@ and also add the `registry.register_document` decorator.
 
 When you execute the command::
 
-    $ ./manage.py search_index --rebuild
+    $ ./manage.py opensearch_index --rebuild
 
 This will create two index named ``cars`` and ``manufacture``
 in Elasticsearch with appropriate mapping.

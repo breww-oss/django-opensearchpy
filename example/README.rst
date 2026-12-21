@@ -37,7 +37,7 @@ You can use django-autofixture for populate django models with fake data::
 
 Then build the Elasticsearch index with::
 
-    $ ./manage.py search_index --rebuild
+    $ ./manage.py opensearch_index --rebuild
 
 And run the server (there is django admin but not any views yet)::
 

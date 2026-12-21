@@ -62,7 +62,7 @@ like this:
 
 After a change like this we need to rebuild the index with::
 
-    $ ./manage.py search_index --rebuild
+    $ ./manage.py opensearch_index --rebuild
 
 Using prepare_field
 ===================

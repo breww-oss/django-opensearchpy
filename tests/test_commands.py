@@ -7,7 +7,7 @@ from mock import DEFAULT, Mock, patch
 from six import StringIO
 
 from django_opensearchpy import Index
-from django_opensearchpy.management.commands.search_index import Command
+from django_opensearchpy.management.commands.opensearch_index import Command
 from django_opensearchpy.registries import DocumentRegistry
 
 from .fixtures import WithFixturesMixin
@@ -16,7 +16,7 @@ from .fixtures import WithFixturesMixin
 class SearchIndexTestCase(WithFixturesMixin, TestCase):
     def _mock_setup(self):
         # Mock Patch object
-        patch_registry = patch("django_opensearchpy.management.commands.search_index.registry", self.registry)
+        patch_registry = patch("django_opensearchpy.management.commands.opensearch_index.registry", self.registry)
 
         patch_registry.start()
 
@@ -65,29 +65,29 @@ class SearchIndexTestCase(WithFixturesMixin, TestCase):
 
     def test_delete_foo_index(self):
 
-        with patch("django_opensearchpy.management.commands.search_index.input", Mock(return_value="y")):
-            call_command("search_index", stdout=self.out, action="delete", models=["foo"])
+        with patch("django_opensearchpy.management.commands.opensearch_index.input", Mock(return_value="y")):
+            call_command("opensearch_index", stdout=self.out, action="delete", models=["foo"])
             self.index_a.delete.assert_called_once()
             self.assertFalse(self.index_b.delete.called)
 
     def test_force_delete_all_indices(self):
 
-        call_command("search_index", stdout=self.out, action="delete", force=True)
+        call_command("opensearch_index", stdout=self.out, action="delete", force=True)
         self.index_a.delete.assert_called_once()
         self.index_b.delete.assert_called_once()
 
     def test_force_delete_bar_model_c_index(self):
-        call_command("search_index", stdout=self.out, models=[self.ModelC._meta.label], action="delete", force=True)
+        call_command("opensearch_index", stdout=self.out, models=[self.ModelC._meta.label], action="delete", force=True)
         self.index_b.delete.assert_called_once()
         self.assertFalse(self.index_a.delete.called)
 
     def test_create_all_indices(self):
-        call_command("search_index", stdout=self.out, action="create")
+        call_command("opensearch_index", stdout=self.out, action="create")
         self.index_a.create.assert_called_once()
         self.index_b.create.assert_called_once()
 
     def test_populate_all_doc_type(self):
-        call_command("search_index", stdout=self.out, action="populate")
+        call_command("opensearch_index", stdout=self.out, action="populate")
         expected_kwargs = {"parallel": False, "refresh": None}
         # One call for "Indexing NNN documents", one for indexing itself (via get_index_queryset).
         assert self.doc_a1.get_queryset.call_count == 2
@@ -100,7 +100,7 @@ class SearchIndexTestCase(WithFixturesMixin, TestCase):
         self.doc_c1.update.assert_called_once_with(self.doc_c1_qs.iterator(), **expected_kwargs)
 
     def test_populate_all_doc_type_refresh(self):
-        call_command("search_index", stdout=self.out, action="populate", refresh=True)
+        call_command("opensearch_index", stdout=self.out, action="populate", refresh=True)
         expected_kwargs = {"parallel": False, "refresh": True}
         self.doc_a1.update.assert_called_once_with(self.doc_a1_qs.iterator(), **expected_kwargs)
         self.doc_a2.update.assert_called_once_with(self.doc_a2_qs.iterator(), **expected_kwargs)
@@ -111,7 +111,7 @@ class SearchIndexTestCase(WithFixturesMixin, TestCase):
 
         with patch.multiple(Command, _create=DEFAULT, _delete=DEFAULT, _populate=DEFAULT) as handles:
             handles["_delete"].return_value = True
-            call_command("search_index", stdout=self.out, action="rebuild")
+            call_command("opensearch_index", stdout=self.out, action="rebuild")
             handles["_delete"].assert_called()
             handles["_create"].assert_called()
             handles["_populate"].assert_called()
@@ -120,7 +120,7 @@ class SearchIndexTestCase(WithFixturesMixin, TestCase):
 
         with patch.multiple(Command, _create=DEFAULT, _delete=DEFAULT, _populate=DEFAULT) as handles:
             handles["_delete"].return_value = False
-            call_command("search_index", stdout=self.out, action="rebuild")
+            call_command("opensearch_index", stdout=self.out, action="rebuild")
             handles["_delete"].assert_called()
             handles["_create"].assert_not_called()
             handles["_populate"].assert_not_called()

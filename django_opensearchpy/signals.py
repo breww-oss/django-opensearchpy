@@ -139,14 +139,22 @@ else:
             Given an individual model instance, update the object in the index.
             Update the related objects either.
             """
+            model = instance.__class__
+            indexed = model in registry._models
+            related = model in registry._related_models
+            if not (indexed or related):
+                return
+
             pk = instance.pk
             app_label = instance._meta.app_label
-            model_name = instance.__class__.__name__
+            model_name = model.__name__
 
             def dispatch_on_commit():
                 # A worker started before the commit would read the row as it was.
-                self.dispatch(self.registry_update_task, pk, app_label, model_name)
-                self.dispatch(self.registry_update_related_task, pk, app_label, model_name)
+                if indexed:
+                    self.dispatch(self.registry_update_task, pk, app_label, model_name)
+                if related:
+                    self.dispatch(self.registry_update_related_task, pk, app_label, model_name)
 
             transaction.on_commit(dispatch_on_commit, using=instance._state.db)
 

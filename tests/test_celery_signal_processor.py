@@ -1,6 +1,7 @@
 import pytest
 from mock import patch
 
+from django_opensearchpy.registries import DocumentRegistry
 from django_opensearchpy.signals import CelerySignalProcessor
 
 from .models import Car
@@ -12,8 +13,19 @@ def processor():
     return CelerySignalProcessor.__new__(CelerySignalProcessor)
 
 
+@pytest.fixture
+def car_registry():
+    registry = DocumentRegistry()
+    registry._models[Car].add(object)
+    registry._related_models[Car].add(object)
+    with patch("django_opensearchpy.signals.registry", registry):
+        yield registry
+
+
 @pytest.mark.django_db
-def test_tasks_are_sent_to_the_queue_the_setting_names(processor, settings, django_capture_on_commit_callbacks):
+def test_tasks_are_sent_to_the_queue_the_setting_names(
+    processor, car_registry, settings, django_capture_on_commit_callbacks
+):
     settings.OPENSEARCH_DSL_CELERY_QUEUE = "search"
     car = Car(pk=7, name="508")
 
@@ -29,7 +41,7 @@ def test_tasks_are_sent_to_the_queue_the_setting_names(processor, settings, djan
 
 
 @pytest.mark.django_db
-def test_save_tasks_wait_for_the_transaction_to_commit(processor, django_capture_on_commit_callbacks):
+def test_save_tasks_wait_for_the_transaction_to_commit(processor, car_registry, django_capture_on_commit_callbacks):
     car = Car(pk=7, name="508")
 
     with (
@@ -41,3 +53,31 @@ def test_save_tasks_wait_for_the_transaction_to_commit(processor, django_capture
         update_task.apply_async.assert_not_called()
 
     update_task.apply_async.assert_called_once_with(args=(7, "tests", "Car"))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("indexed", "related", "update_queued", "related_update_queued"),
+    [(False, False, False, False), (True, False, True, False), (False, True, False, True)],
+)
+def test_save_queues_only_the_tasks_the_registry_needs(
+    processor, django_capture_on_commit_callbacks, indexed, related, update_queued, related_update_queued
+):
+    registry = DocumentRegistry()
+    if indexed:
+        registry._models[Car].add(object)
+    if related:
+        registry._related_models[Car].add(object)
+    car = Car(pk=7, name="508")
+
+    with (
+        patch("django_opensearchpy.signals.registry", registry),
+        patch.object(CelerySignalProcessor, "registry_update_task") as update_task,
+        patch.object(CelerySignalProcessor, "registry_update_related_task") as related_task,
+        django_capture_on_commit_callbacks(execute=True) as callbacks,
+    ):
+        processor.handle_save(sender=Car, instance=car)
+
+    assert update_task.apply_async.called is update_queued
+    assert related_task.apply_async.called is related_update_queued
+    assert bool(callbacks) is (indexed or related)

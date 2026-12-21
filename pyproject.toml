@@ -45,7 +45,7 @@ celery = ["celery>=5.5.3"]
 [project.urls]
 Homepage = "https://github.com/breww-oss/django-opensearchpy"
 Source = "https://github.com/breww-oss/django-opensearchpy"
-Changelog = "https://github.com/breww-oss/django-opensearchpy/blob/master/CHANGELOG.md"
+Changelog = "https://github.com/breww-oss/django-opensearchpy/blob/main/CHANGELOG.md"
 Issues = "https://github.com/breww-oss/django-opensearchpy/issues"
 Upstream = "https://github.com/django-es/django-elasticsearch-dsl"
 
@@ -97,8 +97,8 @@ build_command = """
     uv build
 """
 
-[tool.semantic_release.branches.master]
-match = "master"
+[tool.semantic_release.branches.main]
+match = "main"
 prerelease = false
 
 [tool.semantic_release.changelog]

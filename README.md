@@ -14,7 +14,7 @@
 [![PyPI](https://img.shields.io/pypi/v/django-opensearchpy.svg)](https://pypi.org/project/django-opensearchpy/)
 [![Python versions](https://img.shields.io/pypi/pyversions/django-opensearchpy.svg)](https://pypi.org/project/django-opensearchpy/)
 [![Django versions](https://img.shields.io/pypi/frameworkversions/django/django-opensearchpy.svg)](https://pypi.org/project/django-opensearchpy/)
-[![Licence](https://img.shields.io/pypi/l/django-opensearchpy.svg)](https://github.com/breww-oss/django-opensearchpy/blob/master/LICENSE)
+[![Licence](https://img.shields.io/pypi/l/django-opensearchpy.svg)](https://github.com/breww-oss/django-opensearchpy/blob/main/LICENSE)
 
 **A [Breww](https://breww.com) fork of [django-es/django-elasticsearch-dsl](https://github.com/django-es/django-elasticsearch-dsl), ported to [OpenSearch](https://opensearch.org) and [opensearch-py](https://github.com/opensearch-project/opensearch-py).**
 Maintained and used in production at [Breww](https://breww.com).

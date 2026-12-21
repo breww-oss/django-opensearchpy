@@ -11,7 +11,7 @@ from importlib import import_module
 
 from django.apps import apps
 from django.core.exceptions import ObjectDoesNotExist
-from django.db import models
+from django.db import models, transaction
 from django.dispatch import Signal
 
 from .apps import DEDConfig
@@ -143,8 +143,12 @@ else:
             app_label = instance._meta.app_label
             model_name = instance.__class__.__name__
 
-            self.dispatch(self.registry_update_task, pk, app_label, model_name)
-            self.dispatch(self.registry_update_related_task, pk, app_label, model_name)
+            def dispatch_on_commit():
+                # A worker started before the commit would read the row as it was.
+                self.dispatch(self.registry_update_task, pk, app_label, model_name)
+                self.dispatch(self.registry_update_related_task, pk, app_label, model_name)
+
+            transaction.on_commit(dispatch_on_commit, using=instance._state.db)
 
         def get_task_options(self, task):
             """

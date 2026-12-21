@@ -79,7 +79,7 @@ Signals
         A ``django_opensearchpy.documents.DocType`` subclass instance.
 
     ``actions``
-        A generator containing document data that were sent to OpenSearch for indexing.
+        The document data that were sent to OpenSearch for indexing.
 
     ``response``
         The response from ``bulk()`` function of ``opensearch-py``,

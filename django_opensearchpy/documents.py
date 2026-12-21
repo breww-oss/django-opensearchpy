@@ -157,6 +157,9 @@ class DocType(DSLDocument):
             raise ModelFieldNotMappedError("Cannot convert model field {} to an OpenSearch field!".format(field_name))
 
     def bulk(self, actions, **kwargs):
+        if post_index.has_listeners(self.__class__):
+            # bulk() consumes a generator, which would leave the receivers nothing to read.
+            actions = list(actions)
         response = bulk(client=self._get_connection(), actions=actions, **kwargs)
         # send post index signal
         post_index.send(sender=self.__class__, instance=self, actions=actions, response=response)

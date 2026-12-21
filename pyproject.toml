@@ -51,7 +51,7 @@ Upstream = "https://github.com/django-es/django-elasticsearch-dsl"
 packages = ["django_opensearchpy"]
 
 [tool.hatch.build.targets.sdist]
-include = ["django_opensearchpy", "tests", "README.md", "HISTORY.rst", "AUTHORS.rst", "LICENSE"]
+include = ["django_opensearchpy", "tests", "README.md", "CHANGELOG.md", "HISTORY.rst", "AUTHORS.rst", "LICENSE", "NOTICE"]
 
 [dependency-groups]
 dev = [

@@ -205,3 +205,59 @@ def test_related_update_reindexes_through_the_bulk_task(active_processor, django
         CelerySignalProcessor.registry_update_related_task(manufacturer.pk, "tests", "Manufacturer")
 
     bulk_task.apply_async.assert_called_once_with(args=([car.pk for car in cars], "tests", "Car"))
+
+
+@pytest.mark.django_db
+def test_pre_delete_reindexes_related_documents_only_after_commit(active_processor, django_capture_on_commit_callbacks):
+    manufacturer, *_ = Manufacturer.objects.bulk_create(
+        [Manufacturer(name="Peugeot", country_code="FR", created=date(1810, 1, 1))]
+    )
+    cars = Car.objects.bulk_create(
+        [Car(name=name, launched=date(2010, 1, 1), manufacturer=manufacturer) for name in ("208", "308")]
+    )
+
+    with (
+        patch("django_opensearchpy.signals.registry", related_registry),
+        patch.object(ManufacturerCarsDocument, "update") as update,
+        patch.object(CelerySignalProcessor, "bulk_registry_update_task") as bulk_task,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        active_processor.handle_pre_delete(sender=Manufacturer, instance=manufacturer)
+        bulk_task.apply_async.assert_not_called()
+
+    update.assert_not_called()
+    bulk_task.apply_async.assert_called_once_with(args=([car.pk for car in cars], "tests", "Car"))
+
+
+@pytest.mark.django_db
+def test_delete_removes_the_instances_own_documents_after_commit(processor, django_capture_on_commit_callbacks):
+    car = Car(pk=7, name="508")
+
+    with (
+        patch("django_opensearchpy.signals.registry", select_related_registry),
+        patch.object(CelerySignalProcessor, "registry_delete_task") as delete_task,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        processor.handle_delete(sender=Car, instance=car)
+        delete_task.apply_async.assert_not_called()
+
+    delete_task.apply_async.assert_called_once_with(
+        args=(
+            "tests.test_celery_signal_processor.CarWithManufacturerDocument",
+            [{"_op_type": "delete", "_index": "test_select_related_cars", "_id": 7, "_source": None}],
+        )
+    )
+
+
+def test_delete_task_sends_the_actions_to_the_document_it_names():
+    actions = [{"_op_type": "delete", "_index": "test_select_related_cars", "_id": 7, "_source": None}]
+
+    with (
+        patch("django_opensearchpy.signals.registry", select_related_registry),
+        patch.object(CarWithManufacturerDocument, "_bulk") as bulk,
+    ):
+        CelerySignalProcessor.registry_delete_task(
+            "tests.test_celery_signal_processor.CarWithManufacturerDocument", actions
+        )
+
+    assert bulk.call_args[0][0] == actions

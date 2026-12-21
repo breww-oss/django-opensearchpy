@@ -7,8 +7,6 @@ cause things to index.
 
 from __future__ import absolute_import
 
-from importlib import import_module
-
 from django.apps import apps
 from django.core.exceptions import ImproperlyConfigured, ObjectDoesNotExist
 from django.db import models, router, transaction
@@ -226,56 +224,51 @@ else:
 
         def prepare_registry_delete_related_task(self, instance):
             """
-            Select its related instance before this instance was deleted.
-            And pass that to celery.
+            Queue a reindex of the documents related to this instance, for once the delete has committed.
             """
-            action = "index"
-            for doc in registry.get_related_documents(instance):
-                doc_instance = doc(related_instance_to_ignore=instance)
-                try:
-                    related = doc_instance.get_instances_from_related(instance)
-                except ObjectDoesNotExist:
-                    related = None
-                if related is not None:
-                    doc_instance.update(related)
-                    if isinstance(related, models.Model):
-                        object_list = [related]
-                    else:
-                        object_list = related
-                    bulk_data = (list(doc_instance._get_actions(object_list, action)),)
-                    self.dispatch(self.registry_delete_task, doc_instance.__class__.__name__, bulk_data)
+            # The related rows are found now, while the relation still exists, but read only after the commit:
+            # preparing them now would write the deleted instance straight back into their documents.
+            self.queue_related_reindex(instance)
+
+        def prepare_registry_delete_task(self, instance):
+            """
+            Queue the deletion of this instance's own documents, for once the delete has committed.
+            """
+            if not DEDConfig.autosync_enabled():
+                return
+
+            for doc in registry.get_documents(models=[instance.__class__]):
+                if doc.django.ignore_signals:
+                    continue
+                # Built now, while the instance still has its pk.
+                actions = list(doc().get_actions([instance], "delete"))
+                if actions:
+                    self.queue_delete(doc, actions, using=instance._state.db)
+
+        def queue_delete(self, doc, actions, using=None):
+            doc_path = "{}.{}".format(doc.__module__, doc.__qualname__)
+
+            def dispatch_on_commit():
+                # Sent now, a rolled-back delete would drop a live row out of the index.
+                self.dispatch(self.registry_delete_task, doc_path, actions)
+
+            transaction.on_commit(dispatch_on_commit, using=using)
 
         @shared_task()
-        def registry_delete_task(doc_label, data):
+        def registry_delete_task(doc_path, actions):
             """
             Handle the bulk delete data on the registry as a Celery task.
             The different implementations used are due to the difference between delete and update operations.
             The update operation can re-read the updated data from the database to ensure eventual consistency,
             but the delete needs to be processed before the database record is deleted to obtain the associated data.
             """
-            doc_instance = import_module(doc_label)
-            parallel = True
-            doc_instance._bulk(bulk_data, parallel=parallel)
-
-        def prepare_registry_delete_task(self, instance):
-            """
-            Get the prepare did before database record deleted.
-            """
-            action = "delete"
-            for doc in registry.get_related_documents(instance):
-                doc_instance = doc(related_instance_to_ignore=instance)
-                try:
-                    related = doc_instance.get_instances_from_related(instance)
-                except ObjectDoesNotExist:
-                    related = None
-                if related is not None:
-                    doc_instance.update(related)
-                    if isinstance(related, models.Model):
-                        object_list = [related]
-                    else:
-                        object_list = related
-                    bulk_data = (list(doc_instance.get_actions(object_list, action)),)
-                    self.dispatch(self.registry_delete_task, doc_instance.__class__.__name__, bulk_data)
+            # Looked up in the registry rather than imported, so a task can only reach a registered document.
+            docs = {"{}.{}".format(doc.__module__, doc.__qualname__): doc for doc in registry.get_documents()}
+            try:
+                doc = docs[doc_path]
+            except KeyError:
+                raise LookupError("No registered document is named {}.".format(doc_path))
+            doc()._bulk(actions, parallel=DEDConfig.parallel_enabled())
 
         @shared_task()
         def registry_update_task(pk, app_label, model_name):

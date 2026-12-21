@@ -81,8 +81,6 @@ select = ["E4", "E7", "E9", "F", "W", "I"]
 
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401", "F403"]
-# registry_delete_task refers to an undefined name. That is upstream's bug, kept as it arrived until it is fixed in its own commit.
-"django_opensearchpy/signals.py" = ["F821"]
 
 [tool.semantic_release]
 version_toml = ["pyproject.toml:project.version"]

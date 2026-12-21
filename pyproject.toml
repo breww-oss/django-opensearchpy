@@ -1,3 +1,50 @@
+[build-system]
+requires = ["hatchling>=1.32.4,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "django-elasticsearch-dsl"
+version = "9.0"
+description = "Wrapper around elasticsearch-dsl-py for django models"
+readme = "README.rst"
+requires-python = ">=3.9"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Sabricot" }]
+keywords = ["django", "elasticsearch", "elasticsearch-dsl"]
+dependencies = [
+    "elasticsearch>=9.0.0,<10.0.0",
+    "six",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: Django",
+    "Framework :: Django :: 4.2",
+    "Framework :: Django :: 5.0",
+    "Framework :: Django :: 5.1",
+    "Framework :: Django :: 5.2",
+    "Intended Audience :: Developers",
+    "Natural Language :: English",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
+
+[project.optional-dependencies]
+celery = ["celery>=5.5.3"]
+
+[project.urls]
+Homepage = "https://github.com/sabricot/django-elasticsearch-dsl"
+
+[tool.hatch.build.targets.wheel]
+packages = ["django_elasticsearch_dsl"]
+
+[tool.hatch.build.targets.sdist]
+include = ["django_elasticsearch_dsl", "tests", "README.rst", "HISTORY.rst", "AUTHORS.rst", "LICENSE"]
+
 [tool.ruff]
 line-length = 120
 extend-exclude = ["docs/source/conf.py"]

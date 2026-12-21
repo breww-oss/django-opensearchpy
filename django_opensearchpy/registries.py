@@ -87,11 +87,17 @@ class DocumentRegistry(object):
 
         return document
 
-    def _get_related_doc(self, instance):
+    def get_related_documents(self, instance):
+        """
+        The Document classes that list ``instance``'s model in their ``Django.related_models``.
+        """
         for model in self._related_models.get(instance.__class__, []):
             for doc in self._models[model]:
                 if instance.__class__ in doc.django.related_models:
                     yield doc
+
+    # Upstream's name, kept for code that already calls it.
+    _get_related_doc = get_related_documents
 
     def update_related(self, instance, **kwargs):
         """
@@ -100,7 +106,7 @@ class DocumentRegistry(object):
         if not DEDConfig.autosync_enabled():
             return
 
-        for doc in self._get_related_doc(instance):
+        for doc in self.get_related_documents(instance):
             doc_instance = doc()
             try:
                 related = doc_instance.get_instances_from_related(instance)
@@ -117,7 +123,7 @@ class DocumentRegistry(object):
         if not DEDConfig.autosync_enabled():
             return
 
-        for doc in self._get_related_doc(instance):
+        for doc in self.get_related_documents(instance):
             doc_instance = doc(related_instance_to_ignore=instance)
             try:
                 related = doc_instance.get_instances_from_related(instance)

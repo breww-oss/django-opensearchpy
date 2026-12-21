@@ -187,7 +187,7 @@ else:
             And pass that to celery.
             """
             action = "index"
-            for doc in registry._get_related_doc(instance):
+            for doc in registry.get_related_documents(instance):
                 doc_instance = doc(related_instance_to_ignore=instance)
                 try:
                     related = doc_instance.get_instances_from_related(instance)
@@ -219,7 +219,7 @@ else:
             Get the prepare did before database record deleted.
             """
             action = "delete"
-            for doc in registry._get_related_doc(instance):
+            for doc in registry.get_related_documents(instance):
                 doc_instance = doc(related_instance_to_ignore=instance)
                 try:
                     related = doc_instance.get_instances_from_related(instance)

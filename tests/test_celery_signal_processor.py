@@ -7,6 +7,7 @@ from mock import call, patch
 from django_opensearchpy import Document
 from django_opensearchpy.registries import DocumentRegistry
 from django_opensearchpy.signals import CelerySignalProcessor, queue_bulk_reindex
+from django_opensearchpy.test import is_es_online
 
 from .models import Car, Manufacturer
 
@@ -261,3 +262,23 @@ def test_delete_task_sends_the_actions_to_the_document_it_names():
         )
 
     assert bulk.call_args[0][0] == actions
+
+
+@pytest.fixture
+def cars_index():
+    if not is_es_online():
+        pytest.skip("Needs an OpenSearch server (--opensearch).")
+    index = CarWithManufacturerDocument._index
+    index.delete(ignore=[404])
+    index.create()
+    yield index
+    index.delete(ignore=[404])
+
+
+def test_deleting_a_document_the_index_no_longer_holds_succeeds(cars_index):
+    actions = [{"_op_type": "delete", "_index": cars_index._name, "_id": 404, "_source": None}]
+
+    with patch("django_opensearchpy.signals.registry", select_related_registry):
+        CelerySignalProcessor.registry_delete_task(
+            "tests.test_celery_signal_processor.CarWithManufacturerDocument", actions
+        )

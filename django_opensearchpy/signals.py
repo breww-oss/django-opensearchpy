@@ -268,7 +268,10 @@ else:
                 doc = docs[doc_path]
             except KeyError:
                 raise LookupError("No registered document is named {}.".format(doc_path))
-            doc()._bulk(actions, parallel=DEDConfig.parallel_enabled())
+            # Deleting a document the index doesn't hold comes back 404, but absent is the state asked for.
+            # Index actions still raise on a 404, where it means the index itself has gone.
+            ignore_status = (404,) if actions and all(action["_op_type"] == "delete" for action in actions) else ()
+            doc()._bulk(actions, parallel=DEDConfig.parallel_enabled(), ignore_status=ignore_status)
 
         @shared_task()
         def registry_update_task(pk, app_label, model_name):

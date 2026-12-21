@@ -63,6 +63,7 @@ dev = [
     "celery>=5.5.3",
     "ruff==0.17.7",
     "python-semantic-release>=10,<11",
+    "zizmor==1.33.1; python_version >= '3.11'",
 ]
 
 [tool.pytest.ini_options]

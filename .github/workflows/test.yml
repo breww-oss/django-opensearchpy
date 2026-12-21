@@ -1,0 +1,134 @@
+name: test
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # What Breww runs.
+          - { python: "3.15", django: "6.1", processor: realtime }
+          - { python: "3.15", django: "6.1", processor: celery }
+          # A combination upstream supported, so upstream's own tests stay meaningful when we rebase.
+          - { python: "3.13", django: "5.2", processor: realtime }
+          - { python: "3.13", django: "5.2", processor: celery }
+
+    name: py${{ matrix.python }} dj${{ matrix.django }} ${{ matrix.processor }}
+
+    services:
+      search:
+        image: docker.elastic.co/elasticsearch/elasticsearch:9.0.8@sha256:81bd0c2b704d717a5ac22afa2ffaf24d76ab7076fb68b869cc0fc551b5f1548c
+        env:
+          discovery.type: single-node
+          xpack.security.enabled: "false"
+          ES_JAVA_OPTS: -Xms512m -Xmx512m
+        ports:
+          - 9200:9200
+        options: >-
+          --health-cmd "curl -fs http://localhost:9200/_cluster/health"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      ELASTICSEARCH_URL: http://localhost:9200
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install with the pinned Django
+        run: |
+          uv sync
+          uv pip install "django~=${{ matrix.django }}.0"
+
+      # --no-sync on every uv run below is load-bearing: without it uv reinstalls the locked Django
+      # before running, silently undoing the pin above.
+      - name: Assert the pinned Django is what will actually run
+        run: |
+          uv run --no-sync python -c "
+          import django, sys
+          print(sys.version)
+          print(django.get_version())
+          assert django.get_version().startswith('${{ matrix.django }}.'), f'expected Django ${{ matrix.django }}.x, got {django.get_version()}'
+          "
+
+      - name: Run the suite
+        run: uv run --no-sync pytest -q --elasticsearch --signal-processor "${{ matrix.processor }}"
+
+  # Installs the built wheel, not the source tree, and imports it from outside the checkout, so a
+  # module the build left out fails here rather than for users.
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - run: uv build --out-dir "$RUNNER_TEMP/dist"
+      - run: uv venv "$RUNNER_TEMP/venv"
+      - run: uv pip install --python "$RUNNER_TEMP/venv/bin/python" "$RUNNER_TEMP"/dist/*.whl django
+      - name: Import the installed package from outside the checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" -c "
+          import pathlib, django_opensearchpy
+          root = pathlib.Path(django_opensearchpy.__file__).parent
+          print(root)
+          assert 'site-packages' in root.parts, root
+          for name in ('management/commands/search_index.py', 'test/testcases.py', 'signals.py'):
+              assert (root / name).is_file(), f'{name} is missing from the wheel'
+          "
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - run: uv sync
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      # Security mistakes in the workflows themselves.
+      - run: uv run zizmor .github
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # The commit-msg hook only runs where someone installed it. This enforces the same rules on every
+  # commit in a pull request, including ones from contributors without pre-commit.
+  commitlint:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      - name: Lint every commit message in the pull request
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: npx --yes -p @commitlint/cli@21 -p @commitlint/config-angular@21 commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose

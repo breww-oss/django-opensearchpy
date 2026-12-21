@@ -63,8 +63,8 @@ Fixes to the signal processors:
    reindexed after the commit, and the instance's own documents are deleted by a task sent after the commit (the fix
    proposed upstream in [#473](https://github.com/django-es/django-elasticsearch-dsl/pull/473)).
 4. **Deleting a document that is already gone succeeds**, rather than raising on the 404.
-5. **Update tasks honour `Django.select_related`**, loading a document's relations in the same query as its row, and
-   skip a row deleted before the task ran.
+5. **`Django.select_related`** loads a document's relations in the same query when either processor reads a saved
+   row back, and a row deleted before the task ran is skipped.
 6. **Bulk reindexing.** `queue_bulk_reindex(model, pks)` reindexes rows changed by writes that send no `post_save`
    (`QuerySet.update()`, `bulk_update()`), in chunks, through `bulk_registry_update_task`. Related documents reindex
    the same way.
@@ -73,16 +73,22 @@ Fixes to the signal processors:
    now, so a rolled-back save or delete never reaches the index. Every path reads the row back and indexes it only if
    the document's `get_queryset()` returns it and `should_index_object()` accepts it; otherwise it deletes the row's
    document, so a soft-deleted row leaves the index. Upstream's celery tasks skipped such rows and left them searchable.
+   Rows are read from the database they were written to. Saves in a Django `TestCase` need
+   `captureOnCommitCallbacks(execute=True)` to reach the index, and a failure after the commit is logged rather than
+   raised, so it can't stop the transaction's other `on_commit()` hooks.
 9. **Proxy models and multi-table children** update the documents of their concrete and parent models.
-10. **`queue_bulk_reindex()` reindexes the documents that embed the rows** through `related_models`, celery deletes
-    honour `auto_refresh`, and the related paths honour `ignore_signals`.
+10. **`queue_bulk_reindex()` reindexes the documents that embed the rows** through `related_models`, and a proxy's
+    or child's rows through its concrete model's documents. Celery deletes honour `auto_refresh`, and the related
+    paths honour `ignore_signals`. Upgrading from 9.x, deploy the workers before the code that queues tasks.
 
 Fixes to the `opensearch_index` command:
 
 1. **A plain `--rebuild` of an index behind an alias recreates it.** Upstream deleted it and created nothing, so the
    next write auto-created it with a guessed mapping.
-2. **`--rebuild --use-alias` catches up** with writes made while the new indices were populated, and no longer
-   leaves the process's indices renamed, which made a second rebuild delete the live alias.
+2. **`--rebuild --use-alias` catches up** with writes made while the new indices were populated, reading rows back a
+   batch at a time and keeping documents live writes add meanwhile, and no longer leaves the process's indices
+   renamed, which made a second rebuild delete the live alias. `--rebuild --models` repopulates every document on
+   the indices it rebuilds.
 3. **`--populate` refreshes each index once**, at the end, rather than after every bulk chunk, and `--models`
    matches app labels in any case.
 4. **The indexing queryset can use `prefetch_related`**, which crashed on Django 5.0+.
@@ -91,9 +97,10 @@ Other fixes:
 
 1. **`Document.search()` works for a document with no Django model.**
 2. **`OPENSEARCH_DSL_INDEX_SETTINGS` acts as defaults**: settings a document's index declares win.
-3. **Documents declaring the same index name share one index**, so it is created with all their mappings.
+3. **Documents declaring the same index name share one index**, so it is created with all their mappings,
+   settings, aliases and analysis. Conflicting settings raise `ImproperlyConfigured`.
 4. **`get_id_field()`** lets `to_queryset()` match hits back to rows for a document that overrides `generate_id()`.
-5. **`post_index` receivers get the actions that were sent**, not a spent generator.
+5. **`post_index` receivers get the actions that were sent**, not a spent generator, a batch at a time.
 6. **`ListField`** reads its value once and honours the value to ignore.
 
 It also adds `registry.get_related_documents(instance)`, a public name for upstream's `_get_related_doc`, and renames

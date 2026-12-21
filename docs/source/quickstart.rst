@@ -100,8 +100,8 @@ It is required to define ``Document`` class in  ``documents.py`` in your app dir
             # (by default it uses the database driver's default setting)
             # queryset_pagination = 5000
 
-            # Relations the Celery signal processor's update tasks load with select_related(),
-            # in the same query as the row they index:
+            # Relations both signal processors load with select_related() when they read a saved
+            # row back, in the same query as the row (populate uses get_queryset() instead):
             # select_related = ['manufacturer']
 
 Populate

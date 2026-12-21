@@ -49,8 +49,12 @@ Recreate and repopulate the indices using aliases:
 
 The new indices are built under timestamped names while the alias keeps serving the old ones, and the alias is
 swapped over in one step. Writes made during the populate go to the old indices, so once the alias points at the new
-ones a catch-up pass indexes every row again and deletes the documents of rows deleted meanwhile. That pass reads the
-whole table a second time; ``--no-catch-up`` skips it when nothing writes during the rebuild.
+ones a catch-up pass reads every row back, a batch at a time, indexes it or deletes its document as the signal
+processors would, and deletes the documents of rows deleted meanwhile. Documents live writes add while it runs are
+kept. That pass reads the whole table a second time; ``--no-catch-up`` skips it when nothing writes during the rebuild.
+
+With ``--models``, a rebuild repopulates every document on the indices those models use, as the rebuilt index
+would otherwise lose the other documents'.
 
 Recreate and repopulate the indices using aliases, but not deleting the indices that previously pointed to the aliases:
 

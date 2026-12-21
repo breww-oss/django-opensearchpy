@@ -308,4 +308,5 @@ article's integer id, one could use:
             return "slug"
 
 ``get_id_field()`` names the model field that holds the id, so ``Search.to_queryset()`` can match hits back to their
-rows. It defaults to ``"pk"``; override it alongside ``generate_id()``.
+rows. It defaults to ``"pk"``; override it alongside ``generate_id()``. A model with a composite primary key needs
+both: the default id would be a tuple.

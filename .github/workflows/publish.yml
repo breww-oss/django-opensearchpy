@@ -63,7 +63,7 @@ jobs:
         with:
           python-version: "3.13"
 
-      - run: uv sync
+      - run: uv sync --locked
 
       # FORCE_LEVEL is empty on a push, so a merge to main derives the version from the commits.
       - name: Version, changelog, tag, push and GitHub release

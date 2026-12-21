@@ -19,9 +19,9 @@ jobs:
           # What Breww runs.
           - { python: "3.15", django: "6.1", processor: realtime }
           - { python: "3.15", django: "6.1", processor: celery }
-          # The middle of the supported range.
-          - { python: "3.13", django: "6.0", processor: realtime }
-          - { python: "3.13", django: "6.0", processor: celery }
+          # The middle of the supported range: Django 6.0 on the newest Python it supports.
+          - { python: "3.14", django: "6.0", processor: realtime }
+          - { python: "3.14", django: "6.0", processor: celery }
           # The floor: the oldest Python and Django pyproject.toml claims.
           - { python: "3.12", django: "5.2", processor: realtime }
           - { python: "3.12", django: "5.2", processor: celery }
@@ -59,7 +59,7 @@ jobs:
 
       - name: Install with the pinned Django
         run: |
-          uv sync
+          uv sync --locked
           uv pip install "django~=${{ matrix.django }}.0"
 
       # --no-sync on every uv run below is load-bearing: without it uv reinstalls the locked Django
@@ -112,7 +112,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.13"
-      - run: uv sync
+      - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       # Security mistakes in the workflows themselves.

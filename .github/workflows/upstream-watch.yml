@@ -1,0 +1,48 @@
+name: upstream-watch
+
+on:
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      UPSTREAM: django-es/django-elasticsearch-dsl
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Count commits behind upstream
+        id: count
+        run: |
+          git remote add upstream "https://github.com/$UPSTREAM.git"
+          git fetch upstream --tags --quiet
+          # upstream/HEAD is not created by fetch on Git < 2.48 - set it explicitly
+          git remote set-head upstream -a
+          UPSTREAM_HEAD=$(git rev-parse --abbrev-ref upstream/HEAD)
+          BEHIND=$(git rev-list --count "HEAD..$UPSTREAM_HEAD")
+          echo "behind=$BEHIND" >> "$GITHUB_OUTPUT"
+      - name: Open or update the tracking issue
+        if: steps.count.outputs.behind != '0'
+        env:
+          BEHIND: ${{ steps.count.outputs.behind }}
+        run: |
+          TITLE="Upstream is $BEHIND commits ahead"
+          # // empty is load-bearing: without it jq prints "null" when no issue is open.
+          EXISTING=$(gh issue list --label upstream-watch --state open --json number --jq '.[0].number // empty')
+          BODY="$UPSTREAM has moved ahead. Run /oss-sync-fork to review and rebase."
+          if [ -n "$EXISTING" ]; then
+            gh issue edit "$EXISTING" --title "$TITLE" --body "$BODY"
+          else
+            gh issue create --title "$TITLE" --body "$BODY" --label upstream-watch
+          fi

@@ -287,6 +287,8 @@ class BaseDocTypeTestCase:
 
     def test_model_instance_update_no_refresh(self):
         doc = CarDocument()
+        # CarDocument.django is shared by every test, so put the original back.
+        self.addCleanup(setattr, doc.django, "auto_refresh", doc.django.auto_refresh)
         doc.django.auto_refresh = False
         car = Car()
         with patch("django_opensearchpy.documents.bulk") as mock:
@@ -295,6 +297,8 @@ class BaseDocTypeTestCase:
 
     def test_model_instance_update_refresh_true(self):
         doc = CarDocument()
+        # CarDocument.django is shared by every test, so put the original back.
+        self.addCleanup(setattr, doc.django, "auto_refresh", doc.django.auto_refresh)
         doc.django.auto_refresh = False
         car = Car()
         with patch("django_opensearchpy.documents.bulk") as mock:
@@ -303,6 +307,8 @@ class BaseDocTypeTestCase:
 
     def test_model_instance_update_refresh_wait_for(self):
         doc = CarDocument()
+        # CarDocument.django is shared by every test, so put the original back.
+        self.addCleanup(setattr, doc.django, "auto_refresh", doc.django.auto_refresh)
         doc.django.auto_refresh = False
         car = Car()
         with patch("django_opensearchpy.documents.bulk") as mock:
@@ -311,6 +317,8 @@ class BaseDocTypeTestCase:
 
     def test_model_instance_update_auto_refresh_wait_for(self):
         doc = CarDocument()
+        # CarDocument.django is shared by every test, so put the original back.
+        self.addCleanup(setattr, doc.django, "auto_refresh", doc.django.auto_refresh)
         doc.django.auto_refresh = "wait_for"
         car = Car()
         with patch("django_opensearchpy.documents.bulk") as mock:
@@ -319,6 +327,8 @@ class BaseDocTypeTestCase:
 
     def test_model_instance_update_refresh_overrides_auto_refresh(self):
         doc = CarDocument()
+        # CarDocument.django is shared by every test, so put the original back.
+        self.addCleanup(setattr, doc.django, "auto_refresh", doc.django.auto_refresh)
         doc.django.auto_refresh = True
         car = Car()
         with patch("django_opensearchpy.documents.bulk") as mock:

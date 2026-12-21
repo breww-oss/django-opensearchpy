@@ -3,8 +3,8 @@ from unittest import TestCase
 from unittest.mock import Mock
 
 import pytest
-from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
+from django.test import override_settings
 
 from django_opensearchpy import Index
 from django_opensearchpy.documents import DocType
@@ -122,13 +122,10 @@ class DocumentRegistryTestCase(WithFixturesMixin, TestCase):
         self.doc_a2.update.assert_called_once_with(instance, action="delete")
 
     def test_autosync(self):
-        settings.OPENSEARCH_DSL_AUTOSYNC = False
-
         instance = self.ModelA()
-        self.registry.update(instance)
+        with override_settings(OPENSEARCH_DSL_AUTOSYNC=False):
+            self.registry.update(instance)
         self.assertFalse(self.doc_a1.update.called)
-
-        settings.OPENSEARCH_DSL_AUTOSYNC = True
 
 
 def test_a_document_without_a_django_class_is_reported_clearly():

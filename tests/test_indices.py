@@ -2,7 +2,7 @@
 from unittest import TestCase
 from unittest.mock import patch
 
-from django.conf import settings
+from django.test import override_settings
 
 from django_opensearchpy.indices import Index
 from django_opensearchpy.registries import DocumentRegistry
@@ -34,12 +34,8 @@ class IndexTestCase(WithFixturesMixin, TestCase):
         self.assertEqual(index.__str__(), "test")
 
     def test__init__(self):
-        settings.OPENSEARCH_DSL_INDEX_SETTINGS = {
-            "number_of_replicas": 0,
-            "number_of_shards": 2,
-        }
-
-        index = Index("test")
+        with override_settings(OPENSEARCH_DSL_INDEX_SETTINGS={"number_of_replicas": 0, "number_of_shards": 2}):
+            index = Index("test")
         self.assertEqual(
             index._settings,
             {
@@ -47,5 +43,3 @@ class IndexTestCase(WithFixturesMixin, TestCase):
                 "number_of_shards": 2,
             },
         )
-
-        settings.OPENSEARCH_DSL_INDEX_SETTINGS = {}

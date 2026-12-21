@@ -1,4 +1,6 @@
-Django Elasticsearch DSL
+.. Modified by Breww, 2026.
+
+django-opensearchpy
 #########################
 
 Contents:

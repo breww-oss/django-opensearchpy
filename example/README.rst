@@ -1,10 +1,10 @@
 .. Modified by Breww, 2026.
 
 =================================
-Django Elasticsearch DSL Test App
+django-opensearchpy Test App
 =================================
 
-Simple django app for test some django-elasticsearch-dsl features.
+Simple django app for test some django-opensearchpy features.
 
 
 Installation
@@ -15,7 +15,7 @@ In a python virtualenv run::
     $ pip install -r requirements.txt
 
 
-You need an Elasticsearch server running. Then change the Elasticsearch
+You need an OpenSearch server running. Then change the OpenSearch
 connections setting in example/settings.py.
 
 .. code:: python
@@ -35,7 +35,7 @@ You can use django-autofixture for populate django models with fake data::
 
     $ ./manage.py loadtestdata test_app.Manufacturer:10 test_app.Car:100 test_app.Ad:500
 
-Then build the Elasticsearch index with::
+Then build the OpenSearch index with::
 
     $ ./manage.py opensearch_index --rebuild
 

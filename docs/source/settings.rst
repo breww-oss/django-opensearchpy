@@ -16,14 +16,14 @@ OPENSEARCH_DSL_INDEX_SETTINGS
 
 Default: ``{}``
 
-Additional options passed to the elasticsearch-dsl Index settings (like ``number_of_replicas`` or ``number_of_shards``).
+Additional options passed to the opensearch-py's DSL Index settings (like ``number_of_replicas`` or ``number_of_shards``).
 
 OPENSEARCH_DSL_AUTO_REFRESH
 ==============================
 
 Default: ``True``
 
-Set to ``False`` not force an `index refresh <https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-refresh.html>`_ with every save.
+Set to ``False`` not force an `index refresh <https://docs.opensearch.org/latest/api-reference/index-apis/refresh/>`_ with every save.
 
 OPENSEARCH_DSL_SIGNAL_PROCESSOR
 ==================================
@@ -54,5 +54,5 @@ OPENSEARCH_DSL_PARALLEL
 
 Default: ``False``
 
-Run indexing (populate and rebuild) in parallel using ES' parallel_bulk() method.
+Run indexing (populate and rebuild) in parallel using opensearch-py's parallel_bulk() method.
 Note that some databases (e.g. sqlite) do not play well with this option.

@@ -5,7 +5,7 @@ from django.core.management import call_command
 from opensearchpy.connection.connections import connections
 
 from django_opensearchpy.registries import registry
-from django_opensearchpy.test import is_es_online
+from django_opensearchpy.test import is_opensearch_online
 
 from .documents import AdDocument
 from .models import Ad
@@ -15,7 +15,7 @@ ALIAS = AdDocument._index._name
 
 @pytest.fixture
 def opensearch():
-    if not is_es_online():
+    if not is_opensearch_online():
         pytest.skip("Needs an OpenSearch server (--opensearch).")
     client = connections.get_connection()
     client.indices.delete(index=ALIAS + "*", ignore=[404])

@@ -34,6 +34,6 @@ TODO
 - Add management commands for mapping level operations (like update_mapping....).
 - Generate ObjectField/NestField properties from a Document class.
 - More examples.
-- Better ``ESTestCase`` and documentation for testing
+- Better ``OpenSearchTestCase`` and documentation for testing
 
 

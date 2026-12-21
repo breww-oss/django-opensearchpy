@@ -7,7 +7,7 @@ from django.db import transaction
 from django_opensearchpy import Document
 from django_opensearchpy.registries import DocumentRegistry
 from django_opensearchpy.signals import CelerySignalProcessor, RealTimeSignalProcessor
-from django_opensearchpy.test import is_es_online
+from django_opensearchpy.test import is_opensearch_online
 
 from .models import Car, CarProxy, Manufacturer
 
@@ -58,7 +58,7 @@ def realtime():
 
 @pytest.fixture
 def visible_index():
-    if not is_es_online():
+    if not is_opensearch_online():
         pytest.skip("Needs an OpenSearch server (--opensearch).")
     index = VisibleCarDocument._index
     index.delete(ignore=[404])

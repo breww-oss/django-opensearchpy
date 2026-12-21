@@ -9,7 +9,7 @@ from django.utils.translation import gettext_lazy as _
 from opensearchpy import Index as DSLIndex
 from opensearchpy.exceptions import NotFoundError
 
-from django_opensearchpy.test import ESTestCase, is_es_online
+from django_opensearchpy.test import OpenSearchTestCase, is_opensearch_online
 
 from .documents import (
     AdDocument,
@@ -24,8 +24,8 @@ from .documents import (
 from .models import COUNTRIES, Ad, Article, Car, Category, Manufacturer
 
 
-@unittest.skipUnless(is_es_online(), "Elasticsearch is offline")
-class IntegrationTestCase(ESTestCase, TransactionTestCase):
+@unittest.skipUnless(is_opensearch_online(), "OpenSearch is offline")
+class IntegrationTestCase(OpenSearchTestCase, TransactionTestCase):
     def setUp(self):
         super(IntegrationTestCase, self).setUp()
         self.manufacturer = Manufacturer(

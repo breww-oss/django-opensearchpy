@@ -7,7 +7,7 @@ from django.apps import apps
 from django_opensearchpy import Document
 from django_opensearchpy.registries import DocumentRegistry
 from django_opensearchpy.signals import CelerySignalProcessor, queue_bulk_reindex
-from django_opensearchpy.test import is_es_online
+from django_opensearchpy.test import is_opensearch_online
 
 from .models import Car, Manufacturer
 
@@ -289,7 +289,7 @@ def test_delete_task_sends_the_actions_to_the_document_it_names():
 
 @pytest.fixture
 def cars_index():
-    if not is_es_online():
+    if not is_opensearch_online():
         pytest.skip("Needs an OpenSearch server (--opensearch).")
     index = CarWithManufacturerDocument._index
     index.delete(ignore=[404])

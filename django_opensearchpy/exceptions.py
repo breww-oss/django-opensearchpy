@@ -1,15 +1,19 @@
 # Modified by Breww, 2026.
-class DjangoElasticsearchDslError(Exception):
+class DjangoOpenSearchError(Exception):
     pass
 
 
-class VariableLookupError(DjangoElasticsearchDslError):
+# The name before the OpenSearch port, kept for code that catches it.
+DjangoElasticsearchDslError = DjangoOpenSearchError
+
+
+class VariableLookupError(DjangoOpenSearchError):
     pass
 
 
-class RedeclaredFieldError(DjangoElasticsearchDslError):
+class RedeclaredFieldError(DjangoOpenSearchError):
     pass
 
 
-class ModelFieldNotMappedError(DjangoElasticsearchDslError):
+class ModelFieldNotMappedError(DjangoOpenSearchError):
     pass

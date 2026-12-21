@@ -1,6 +1,6 @@
 import pytest
 
-from django_opensearchpy.test import is_es_online
+from django_opensearchpy.test import is_opensearch_online
 
 from .documents import ArticleWithSlugAsIdDocument
 from .models import Article
@@ -8,7 +8,7 @@ from .models import Article
 
 @pytest.fixture
 def slug_index():
-    if not is_es_online():
+    if not is_opensearch_online():
         pytest.skip("Needs an OpenSearch server (--opensearch).")
     index = ArticleWithSlugAsIdDocument._index
     index.delete(ignore=[404])

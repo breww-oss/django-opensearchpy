@@ -6,14 +6,18 @@ cause things to index.
 
 from __future__ import absolute_import
 
-from django.db import models
-from django.apps import apps
-from django.dispatch import Signal
-from .registries import registry
-from django.core.exceptions import ObjectDoesNotExist
 from importlib import import_module
+
+from django.apps import apps
+from django.core.exceptions import ObjectDoesNotExist
+from django.db import models
+from django.dispatch import Signal
+
+from .registries import registry
+
 # Sent after document indexing is completed
 post_index = Signal()
+
 
 class BaseSignalProcessor(object):
     """Base signal processor.
@@ -47,9 +51,9 @@ class BaseSignalProcessor(object):
         # Do nothing.
 
     def handle_m2m_changed(self, sender, instance, action, **kwargs):
-        if action in ('post_add', 'post_remove', 'post_clear'):
+        if action in ("post_add", "post_remove", "post_clear"):
             self.handle_save(sender, instance)
-        elif action in ('pre_remove', 'pre_clear'):
+        elif action in ("pre_remove", "pre_clear"):
             self.handle_pre_delete(sender, instance)
 
     def handle_save(self, sender, instance, **kwargs):
@@ -99,11 +103,13 @@ class RealTimeSignalProcessor(BaseSignalProcessor):
         models.signals.m2m_changed.disconnect(self.handle_m2m_changed)
         models.signals.pre_delete.disconnect(self.handle_pre_delete)
 
+
 try:
     from celery import shared_task
 except ImportError:
     pass
 else:
+
     class CelerySignalProcessor(RealTimeSignalProcessor):
         """Celery signal processor.
 
@@ -149,7 +155,7 @@ else:
             Select its related instance before this instance was deleted.
             And pass that to celery.
             """
-            action = 'index'
+            action = "index"
             for doc in registry._get_related_doc(instance):
                 doc_instance = doc(related_instance_to_ignore=instance)
                 try:
@@ -162,15 +168,15 @@ else:
                         object_list = [related]
                     else:
                         object_list = related
-                    bulk_data = list(doc_instance._get_actions(object_list, action)),
+                    bulk_data = (list(doc_instance._get_actions(object_list, action)),)
                     self.registry_delete_task.delay(doc_instance.__class__.__name__, bulk_data)
 
         @shared_task()
         def registry_delete_task(doc_label, data):
             """
             Handle the bulk delete data on the registry as a Celery task.
-            The different implementations used are due to the difference between delete and update operations. 
-            The update operation can re-read the updated data from the database to ensure eventual consistency, 
+            The different implementations used are due to the difference between delete and update operations.
+            The update operation can re-read the updated data from the database to ensure eventual consistency,
             but the delete needs to be processed before the database record is deleted to obtain the associated data.
             """
             doc_instance = import_module(doc_label)
@@ -181,7 +187,7 @@ else:
             """
             Get the prepare did before database record deleted.
             """
-            action = 'delete'
+            action = "delete"
             for doc in registry._get_related_doc(instance):
                 doc_instance = doc(related_instance_to_ignore=instance)
                 try:
@@ -194,7 +200,7 @@ else:
                         object_list = [related]
                     else:
                         object_list = related
-                    bulk_data = list(doc_instance.get_actions(object_list, action)),
+                    bulk_data = (list(doc_instance.get_actions(object_list, action)),)
                     self.registry_delete_task.delay(doc_instance.__class__.__name__, bulk_data)
 
         @shared_task()
@@ -205,9 +211,7 @@ else:
             except LookupError:
                 pass
             else:
-                registry.update(
-                    model.objects.get(pk=pk)
-                )
+                registry.update(model.objects.get(pk=pk))
 
         @shared_task()
         def registry_update_related_task(pk, app_label, model_name):
@@ -217,6 +221,4 @@ else:
             except LookupError:
                 pass
             else:
-                registry.update_related(
-                    model.objects.get(pk=pk)
-                )
+                registry.update_related(model.objects.get(pk=pk))

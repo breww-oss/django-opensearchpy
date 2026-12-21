@@ -5,7 +5,7 @@ from elasticsearch.dsl import Search as DSLSearch
 
 class Search(DSLSearch):
     def __init__(self, **kwargs):
-        self._model = kwargs.pop('model', None)
+        self._model = kwargs.pop("model", None)
         super(Search, self).__init__(**kwargs)
 
     def _clone(self):
@@ -20,25 +20,19 @@ class Search(DSLSearch):
         """
         s = self
         if s._model is not queryset.model:
-            raise TypeError(
-                'Unexpected queryset model '
-                '(should be: %s, got: %s)' % (s._model, queryset.model)
-            )
+            raise TypeError("Unexpected queryset model (should be: %s, got: %s)" % (s._model, queryset.model))
 
         # Do not query again if the es result is already cached
-        if not hasattr(self, '_response'):
+        if not hasattr(self, "_response"):
             # We only need the meta fields with the models ids
-            s = self.source(excludes=['*'])
+            s = self.source(excludes=["*"])
             s = s.execute()
 
         pks = [result.meta.id for result in s]
         queryset = queryset.filter(pk__in=pks)
 
         if keep_search_order:
-            preserved_order = Case(
-                *[When(pk=pk, then=pos) for pos, pk in enumerate(pks)],
-                output_field=IntegerField()
-            )
+            preserved_order = Case(*[When(pk=pk, then=pos) for pos, pk in enumerate(pks)], output_field=IntegerField())
             queryset = queryset.order_by(preserved_order)
 
         return queryset

@@ -86,10 +86,7 @@ class DocType(DSLDocument):
     @classmethod
     def search(cls, using=None, index=None):
         return Search(
-            using=cls._get_using(using),
-            index=cls._default_index(index),
-            doc_type=[cls],
-            model=cls.django.model
+            using=cls._get_using(using), index=cls._default_index(index), doc_type=[cls], model=cls.django.model
         )
 
     def get_queryset(self):
@@ -105,7 +102,7 @@ class DocType(DSLDocument):
         qs = self.get_queryset()
         kwargs = {}
         if DJANGO_VERSION >= (2,) and self.django.queryset_pagination:
-            kwargs = {'chunk_size': self.django.queryset_pagination}
+            kwargs = {"chunk_size": self.django.queryset_pagination}
         return qs.iterator(**kwargs)
 
     def init_prepare(self):
@@ -114,7 +111,7 @@ class DocType(DSLDocument):
         from the model and generate a list of callables to avoid doing that
         work on every object instance over.
         """
-        index_fields = getattr(self, '_fields', {})
+        index_fields = getattr(self, "_fields", {})
         fields = []
         for name, field in iteritems(index_fields):
             if not isinstance(field, DEDField):
@@ -123,11 +120,11 @@ class DocType(DSLDocument):
             if not field._path:
                 field._path = [name]
 
-            prep_func = getattr(self, 'prepare_%s_with_related' % name, None)
+            prep_func = getattr(self, "prepare_%s_with_related" % name, None)
             if prep_func:
                 fn = partial(prep_func, related_to_ignore=self._related_instance_to_ignore)
             else:
-                prep_func = getattr(self, 'prepare_%s' % name, None)
+                prep_func = getattr(self, "prepare_%s" % name, None)
                 if prep_func:
                     fn = prep_func
                 else:
@@ -142,10 +139,7 @@ class DocType(DSLDocument):
         Take a model instance, and turn it into a dict that can be serialized
         based on the fields defined on this DocType subclass
         """
-        data = {
-            name: prep_func(instance)
-            for name, field, prep_func in self._prepared_fields
-        }
+        data = {name: prep_func(instance) for name, field, prep_func in self._prepared_fields}
         return data
 
     @classmethod
@@ -167,28 +161,21 @@ class DocType(DSLDocument):
         model field to ES field logic
         """
         try:
-            return cls.get_model_field_class_to_field_class()[
-                model_field.__class__](attr=field_name)
+            return cls.get_model_field_class_to_field_class()[model_field.__class__](attr=field_name)
         except KeyError:
             raise ModelFieldNotMappedError(
-                "Cannot convert model field {} "
-                "to an Elasticsearch field!".format(field_name)
+                "Cannot convert model field {} to an Elasticsearch field!".format(field_name)
             )
 
     def bulk(self, actions, **kwargs):
         response = bulk(client=self._get_connection(), actions=actions, **kwargs)
         # send post index signal
-        post_index.send(
-            sender=self.__class__,
-            instance=self,
-            actions=actions,
-            response=response
-        )
+        post_index.send(sender=self.__class__, instance=self, actions=actions, response=response)
         return response
 
     def parallel_bulk(self, actions, **kwargs):
-        if self.django.queryset_pagination and 'chunk_size' not in kwargs:
-            kwargs['chunk_size'] = self.django.queryset_pagination
+        if self.django.queryset_pagination and "chunk_size" not in kwargs:
+            kwargs["chunk_size"] = self.django.queryset_pagination
         bulk_actions = parallel_bulk(client=self._get_connection(), actions=actions, **kwargs)
         # As the `parallel_bulk` is lazy, we need to get it into `deque` to run it instantly
         # See https://discuss.elastic.co/t/helpers-parallel-bulk-in-python-not-working/39498/2
@@ -208,17 +195,15 @@ class DocType(DSLDocument):
 
     def _prepare_action(self, object_instance, action):
         return {
-            '_op_type': action,
-            '_index': self._index._name,
-            '_id': self.generate_id(object_instance),
-            '_source': (
-                self.prepare(object_instance) if action != 'delete' else None
-            ),
+            "_op_type": action,
+            "_index": self._index._name,
+            "_id": self.generate_id(object_instance),
+            "_source": (self.prepare(object_instance) if action != "delete" else None),
         }
 
     def _get_actions(self, object_list, action):
         for object_instance in object_list:
-            if action == 'delete' or self.should_index_object(object_instance):
+            if action == "delete" or self.should_index_object(object_instance):
                 yield self._prepare_action(object_instance, action)
 
     def get_actions(self, object_list, action):
@@ -229,7 +214,7 @@ class DocType(DSLDocument):
 
     def _bulk(self, *args, **kwargs):
         """Helper for switching between normal and parallel bulk operation"""
-        parallel = kwargs.pop('parallel', False)
+        parallel = kwargs.pop("parallel", False)
         if parallel:
             return self.parallel_bulk(*args, **kwargs)
         else:
@@ -242,25 +227,21 @@ class DocType(DSLDocument):
         """
         return True
 
-    def update(self, thing, refresh=None, action='index', parallel=False, **kwargs):
+    def update(self, thing, refresh=None, action="index", parallel=False, **kwargs):
         """
         Update each document in ES for a model, iterable of models or queryset
         """
         if refresh is not None:
-            kwargs['refresh'] = refresh
+            kwargs["refresh"] = refresh
         elif self.django.auto_refresh:
-            kwargs['refresh'] = self.django.auto_refresh
+            kwargs["refresh"] = self.django.auto_refresh
 
         if isinstance(thing, models.Model):
             object_list = [thing]
         else:
             object_list = thing
 
-        return self._bulk(
-            self._get_actions(object_list, action),
-            parallel=parallel,
-            **kwargs
-        )
+        return self._bulk(self._get_actions(object_list, action), parallel=parallel, **kwargs)
 
 
 # Alias of DocType. Need to remove DocType in 7.x

@@ -39,10 +39,10 @@ from .exceptions import VariableLookupError
 class DEDField(Field):
     def __init__(self, attr=None, **kwargs):
         super(DEDField, self).__init__(**kwargs)
-        self._path = attr.split('.') if attr else []
+        self._path = attr.split(".") if attr else []
 
     def __setattr__(self, key, value):
-        if key == 'get_value_from_instance':
+        if key == "get_value_from_instance":
             self.__dict__[key] = value
         else:
             super(DEDField, self).__setattr__(key, value)
@@ -58,10 +58,7 @@ class DEDField(Field):
         for attr in self._path:
             try:
                 instance = instance[attr]
-            except (
-                TypeError, AttributeError,
-                KeyError, ValueError, IndexError
-            ):
+            except (TypeError, AttributeError, KeyError, ValueError, IndexError):
                 try:
                     instance = getattr(instance, attr)
                 except ObjectDoesNotExist:
@@ -69,15 +66,9 @@ class DEDField(Field):
                 except (TypeError, AttributeError):
                     try:
                         instance = instance[int(attr)]
-                    except (
-                        IndexError, ValueError,
-                        KeyError, TypeError
-                    ):
+                    except (IndexError, ValueError, KeyError, TypeError):
                         if self._required:
-                            raise VariableLookupError(
-                                "Failed lookup for key [{}] in "
-                                "{!r}".format(attr, instance)
-                            )
+                            raise VariableLookupError("Failed lookup for key [{}] in {!r}".format(attr, instance))
                         return None
 
             if isinstance(instance, models.manager.Manager):
@@ -102,8 +93,7 @@ class ObjectField(DEDField, Object):
         data = {}
 
         doc_instance = self._doc_class()
-        for name, field in self._doc_class._doc_type.mapping.properties._params.get(
-            'properties', {}).items():  # noqa
+        for name, field in self._doc_class._doc_type.mapping.properties._params.get("properties", {}).items():  # noqa
             if not isinstance(field, DEDField):
                 continue
 
@@ -111,14 +101,12 @@ class ObjectField(DEDField, Object):
                 field._path = [name]
 
             # This allows for retrieving data from an InnerDoc with prepare_field_name functions.
-            prep_func = getattr(doc_instance, 'prepare_%s' % name, None)
+            prep_func = getattr(doc_instance, "prepare_%s" % name, None)
 
             if prep_func:
                 data[name] = prep_func(obj)
             else:
-                data[name] = field.get_value_from_instance(
-                    obj, field_value_to_ignore
-                )
+                data[name] = field.get_value_from_instance(obj, field_value_to_ignore)
 
         # This allows for ObjectFields to be indexed from dicts with
         # dynamic keys (i.e. keys/fields not defined in 'properties')
@@ -128,9 +116,7 @@ class ObjectField(DEDField, Object):
         return data
 
     def get_value_from_instance(self, instance, field_value_to_ignore=None):
-        objs = super(ObjectField, self).get_value_from_instance(
-            instance, field_value_to_ignore
-        )
+        objs = super(ObjectField, self).get_value_from_instance(instance, field_value_to_ignore)
 
         if objs is None:
             return {}
@@ -143,8 +129,7 @@ class ObjectField(DEDField, Object):
         # their full data is indexed
         if is_iterable and not isinstance(objs, dict):
             return [
-                self._get_inner_field_data(obj, field_value_to_ignore)
-                for obj in objs if obj != field_value_to_ignore
+                self._get_inner_field_data(obj, field_value_to_ignore) for obj in objs if obj != field_value_to_ignore
             ]
 
         return self._get_inner_field_data(objs, field_value_to_ignore)
@@ -236,12 +221,11 @@ class SearchAsYouTypeField(DEDField, SearchAsYouType):
 
 class FileFieldMixin(object):
     def get_value_from_instance(self, instance, field_value_to_ignore=None):
-        _file = super(FileFieldMixin, self).get_value_from_instance(
-            instance, field_value_to_ignore)
+        _file = super(FileFieldMixin, self).get_value_from_instance(instance, field_value_to_ignore)
 
         if isinstance(_file, FieldFile):
-            return _file.url if _file else ''
-        return _file if _file else ''
+            return _file.url if _file else ""
+        return _file if _file else ""
 
 
 class FileField(FileFieldMixin, DEDField, Text):
@@ -250,8 +234,7 @@ class FileField(FileFieldMixin, DEDField, Text):
 
 class TimeField(KeywordField):
     def get_value_from_instance(self, instance, field_value_to_ignore=None):
-        time = super(TimeField, self).get_value_from_instance(instance,
-                                                              field_value_to_ignore)
+        time = super(TimeField, self).get_value_from_instance(instance, field_value_to_ignore)
 
         if time:
             return time.isoformat()

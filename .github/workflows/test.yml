@@ -27,21 +27,23 @@ jobs:
 
     services:
       search:
-        image: docker.elastic.co/elasticsearch/elasticsearch:9.0.8@sha256:81bd0c2b704d717a5ac22afa2ffaf24d76ab7076fb68b869cc0fc551b5f1548c
+        # OpenSearch 3.x, the major Breww runs, with the security plugin off so the suite talks plain HTTP.
+        image: opensearchproject/opensearch:3.10.1@sha256:e4376b22e50c281676aba06a35eefcb28c6481d956ac751c71f2a4551eb4a108
         env:
           discovery.type: single-node
-          xpack.security.enabled: "false"
-          ES_JAVA_OPTS: -Xms512m -Xmx512m
+          DISABLE_SECURITY_PLUGIN: "true"
+          DISABLE_INSTALL_DEMO_CONFIG: "true"
+          OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
         ports:
           - 9200:9200
         options: >-
           --health-cmd "curl -fs http://localhost:9200/_cluster/health"
           --health-interval 10s
           --health-timeout 5s
-          --health-retries 20
+          --health-retries 30
 
     env:
-      ELASTICSEARCH_URL: http://localhost:9200
+      OPENSEARCH_URL: http://localhost:9200
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -69,7 +71,7 @@ jobs:
           "
 
       - name: Run the suite
-        run: uv run --no-sync pytest -q --elasticsearch --signal-processor "${{ matrix.processor }}"
+        run: uv run --no-sync pytest -q --opensearch --signal-processor "${{ matrix.processor }}"
 
   # Installs the built wheel, not the source tree, and imports it from outside the checkout, so a
   # module the build left out fails here rather than for users.
@@ -89,8 +91,9 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           "$RUNNER_TEMP/venv/bin/python" -c "
-          import pathlib, django_opensearchpy
+          import pathlib, django_opensearchpy, opensearchpy
           root = pathlib.Path(django_opensearchpy.__file__).parent
+          assert 'site-packages' in pathlib.Path(opensearchpy.__file__).parts
           print(root)
           assert 'site-packages' in root.parts, root
           for name in ('management/commands/opensearch_index.py', 'test/testcases.py', 'signals.py'):

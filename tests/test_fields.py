@@ -384,6 +384,19 @@ class ListFieldTestCase(TestCase):
         field = ListField(TextField(attr="foo.bar"))
         self.assertEqual(field.get_value_from_instance(instance), instance.foo.bar)
 
+    def test_get_value_from_instance_reads_the_value_once(self):
+        tags = Mock(return_value=["alpha", "beta"])
+        field = ListField(TextField(attr="tags"))
+        self.assertEqual(field.get_value_from_instance(NonCallableMock(tags=tags)), ["alpha", "beta"])
+        tags.assert_called_once_with()
+
+    def test_get_value_from_instance_leaves_out_the_value_to_ignore(self):
+        kept, ignored = NonCallableMock(name="kept"), NonCallableMock(name="ignored")
+        kept.name, ignored.name = "kept", "ignored"
+        field = ListField(ObjectField(attr="items", properties={"name": TextField()}))
+        instance = NonCallableMock(items=[kept, ignored])
+        self.assertEqual(field.get_value_from_instance(instance, field_value_to_ignore=ignored), [{"name": "kept"}])
+
 
 class ShortFieldTestCase(TestCase):
     def test_get_mapping(self):

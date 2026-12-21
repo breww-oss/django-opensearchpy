@@ -58,6 +58,10 @@ class SearchIndexTestCase(WithFixturesMixin, TestCase):
         with self.assertRaises(CommandError):
             cmd._get_models(["unknown"])
 
+    def test_get_models_matches_an_app_label_in_any_case(self):
+        self._generate_doc_mock(self.ModelF, self.index_b)
+        self.assertEqual(Command()._get_models(["Baz"]), set([self.ModelF]))
+
     def test_no_action_error(self):
         cmd = Command()
         with self.assertRaises(CommandError):

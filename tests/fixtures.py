@@ -25,6 +25,10 @@ class WithFixturesMixin:
     class ModelE(models.Model):
         pass
 
+    class ModelF(models.Model):
+        class Meta:
+            app_label = "Baz"
+
     def _generate_doc_mock(self, _model, index=None, mock_qs=None, _ignore_signals=False, _related_models=None):
         _index = index
 

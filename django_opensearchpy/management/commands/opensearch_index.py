@@ -87,7 +87,7 @@ class Command(BaseCommand):
                 match_found = False
 
                 for model in registry.get_models():
-                    if model._meta.app_label == arg:
+                    if model._meta.app_label.lower() == arg:
                         models.append(model)
                         match_found = True
                     elif "{}.{}".format(model._meta.app_label.lower(), model._meta.model_name.lower()) == arg:

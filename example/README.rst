@@ -1,3 +1,5 @@
+.. Modified by Breww, 2026.
+
 =================================
 Django Elasticsearch DSL Test App
 =================================
@@ -18,7 +20,7 @@ connections setting in example/settings.py.
 
 .. code:: python
 
-    ELASTICSEARCH_DSL={
+    OPENSEARCH_DSL={
         'default': {
             'hosts': 'localhost:9200'
         },

@@ -12,12 +12,12 @@ class DEDConfig(AppConfig):
 
     def ready(self):
         self.module.autodiscover()
-        connections.configure(**settings.ELASTICSEARCH_DSL)
+        connections.configure(**settings.OPENSEARCH_DSL)
         # Setup the signal processor.
         if not self.signal_processor:
             signal_processor_path = getattr(
                 settings,
-                "ELASTICSEARCH_DSL_SIGNAL_PROCESSOR",
+                "OPENSEARCH_DSL_SIGNAL_PROCESSOR",
                 "django_opensearchpy.signals.RealTimeSignalProcessor",
             )
             signal_processor_class = import_string(signal_processor_path)
@@ -25,12 +25,12 @@ class DEDConfig(AppConfig):
 
     @classmethod
     def autosync_enabled(cls):
-        return getattr(settings, "ELASTICSEARCH_DSL_AUTOSYNC", True)
+        return getattr(settings, "OPENSEARCH_DSL_AUTOSYNC", True)
 
     @classmethod
     def default_index_settings(cls):
-        return getattr(settings, "ELASTICSEARCH_DSL_INDEX_SETTINGS", {})
+        return getattr(settings, "OPENSEARCH_DSL_INDEX_SETTINGS", {})
 
     @classmethod
     def auto_refresh_enabled(cls):
-        return getattr(settings, "ELASTICSEARCH_DSL_AUTO_REFRESH", True)
+        return getattr(settings, "OPENSEARCH_DSL_AUTO_REFRESH", True)

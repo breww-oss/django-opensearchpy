@@ -59,12 +59,12 @@ def pytest_configure(config):
         ],
         SITE_ID=1,
         MIDDLEWARE_CLASSES=(),
-        ELASTICSEARCH_DSL={"default": connection},
+        OPENSEARCH_DSL={"default": connection},
         DEFAULT_AUTO_FIELD="django.db.models.BigAutoField",
         CELERY_BROKER_URL="memory://localhost/",
         CELERY_TASK_ALWAYS_EAGER=True,
         CELERY_EAGER_PROPAGATES_EXCEPTIONS=True,
-        ELASTICSEARCH_DSL_SIGNAL_PROCESSOR=PROCESSOR_CLASSES[config.getoption("signal_processor")],
+        OPENSEARCH_DSL_SIGNAL_PROCESSOR=PROCESSOR_CLASSES[config.getoption("signal_processor")],
     )
     django.setup()
 

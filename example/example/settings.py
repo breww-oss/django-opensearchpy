@@ -82,11 +82,11 @@ DATABASES = {
     }
 }
 
-ELASTICSEARCH_DSL = {
+OPENSEARCH_DSL = {
     "default": {"hosts": "localhost:9200"},
 }
 
-ELASTICSEARCH_DSL_INDEX_SETTINGS = {"number_of_shards": 1}
+OPENSEARCH_DSL_INDEX_SETTINGS = {"number_of_shards": 1}
 
 # Password validation
 # https://docs.djangoproject.com/en/1.9/ref/settings/#auth-password-validators

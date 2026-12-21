@@ -73,10 +73,10 @@ class BaseDocTypeTestCase(object):
     def setUpClass(cls):
         from django.conf import settings
 
-        if cls.TARGET_PROCESSOR != settings.ELASTICSEARCH_DSL_SIGNAL_PROCESSOR:
+        if cls.TARGET_PROCESSOR != settings.OPENSEARCH_DSL_SIGNAL_PROCESSOR:
             raise SkipTest(
                 "Skipped because {} is required, not {}".format(
-                    cls.TARGET_PROCESSOR, settings.ELASTICSEARCH_DSL_SIGNAL_PROCESSOR
+                    cls.TARGET_PROCESSOR, settings.OPENSEARCH_DSL_SIGNAL_PROCESSOR
                 )
             )
         super(BaseDocTypeTestCase, cls).setUpClass()

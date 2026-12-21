@@ -34,7 +34,7 @@ class IndexTestCase(WithFixturesMixin, TestCase):
         self.assertEqual(index.__str__(), "test")
 
     def test__init__(self):
-        settings.ELASTICSEARCH_DSL_INDEX_SETTINGS = {
+        settings.OPENSEARCH_DSL_INDEX_SETTINGS = {
             "number_of_replicas": 0,
             "number_of_shards": 2,
         }
@@ -48,4 +48,4 @@ class IndexTestCase(WithFixturesMixin, TestCase):
             },
         )
 
-        settings.ELASTICSEARCH_DSL_INDEX_SETTINGS = {}
+        settings.OPENSEARCH_DSL_INDEX_SETTINGS = {}

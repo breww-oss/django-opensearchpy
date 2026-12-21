@@ -11,8 +11,8 @@ if django.VERSION < (4, 0):
 else:
     from django.utils.translation import gettext_lazy as _
 
-from elasticsearch.dsl import Index as DSLIndex
-from elasticsearch.exceptions import NotFoundError
+from opensearchpy import Index as DSLIndex
+from opensearchpy.exceptions import NotFoundError
 from six import StringIO
 
 from django_opensearchpy.test import ESTestCase, is_es_online
@@ -299,13 +299,13 @@ class IntegrationTestCase(ESTestCase, TransactionTestCase):
         self.assertTrue(ad_index.exists())
         self.assertTrue(car_index.exists())
 
-        call_command("search_index", action="delete", force=True, stdout=out, models=["tests.ad"])
+        call_command("opensearch_index", action="delete", force=True, stdout=out, models=["tests.ad"])
         self.assertFalse(ad_index.exists())
         self.assertTrue(car_index.exists())
 
-        call_command("search_index", action="create", models=["tests.ad"], stdout=out)
+        call_command("opensearch_index", action="create", models=["tests.ad"], stdout=out)
         self.assertTrue(ad_index.exists())
-        call_command("search_index", action="populate", models=["tests.ad"], stdout=out)
+        call_command("opensearch_index", action="populate", models=["tests.ad"], stdout=out)
         result = AdDocument().search().execute()
         self.assertEqual(len(result), 2)
 
@@ -316,7 +316,7 @@ class IntegrationTestCase(ESTestCase, TransactionTestCase):
 
         Ad(title="Ad title 3").save()
 
-        call_command("search_index", action="populate", force=True, stdout=out, models=["tests.ad"])
+        call_command("opensearch_index", action="populate", force=True, stdout=out, models=["tests.ad"])
         result = AdDocument().search().execute()
         self.assertEqual(len(result), 3)
 

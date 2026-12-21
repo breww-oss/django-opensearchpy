@@ -12,7 +12,7 @@ else:
     from django.utils.encoding import force_str
 
 from django.utils.functional import Promise
-from elasticsearch.dsl.field import (
+from opensearchpy.helpers.field import (
     Boolean,
     Byte,
     Completion,
@@ -50,8 +50,8 @@ class DEDField(Field):
 
     def get_value_from_instance(self, instance, field_value_to_ignore=None):
         """
-        Given an model instance to index with ES, return the value that
-        should be put into ES for this field.
+        Given an model instance to index with OpenSearch, return the value that
+        should be put into OpenSearch for this field.
         """
         if not instance:
             return None

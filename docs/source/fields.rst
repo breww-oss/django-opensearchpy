@@ -3,11 +3,11 @@
 Fields
 ######
 
-Once again the ``django_opensearchpy.fields`` are subclasses of elasticsearch-dsl-py
+Once again the ``django_opensearchpy.fields`` are subclasses of opensearch-py's DSL
 fields_. They just add support for retrieving data from django models.
 
 
-.. _fields: http://elasticsearch-dsl.readthedocs.io/en/stable/persistence.html#mappings
+.. _fields: https://opensearch-project.github.io/opensearch-py/
 
 Using Different Attributes for Model Fields
 ===========================================
@@ -47,7 +47,7 @@ like this:
 
     @registry.register_document
     class CarDocument(Document):
-        # add a string field to the Elasticsearch mapping called type, the
+        # add a string field to the OpenSearch mapping called type, the
         # value of which is derived from the model's type_to_string attribute
         type = fields.TextField(attr="type_to_string")
 
@@ -62,13 +62,13 @@ like this:
 
 After a change like this we need to rebuild the index with::
 
-    $ ./manage.py search_index --rebuild
+    $ ./manage.py opensearch_index --rebuild
 
 Using prepare_field
 ===================
 
 Sometimes, you need to do some extra prepping before a field should be saved to
-Elasticsearch. You can add a ``prepare_foo(self, instance)`` method to a Document
+OpenSearch. You can add a ``prepare_foo(self, instance)`` method to a Document
 (where foo is the name of the field), and that will be called when the field
 needs to be saved.
 
@@ -166,18 +166,18 @@ You can use an ObjectField or a NestedField.
 Field Classes
 =============
 
-Most Elasticsearch field types_ are supported. The ``attr`` argument is a dotted
+Most OpenSearch field types_ are supported. The ``attr`` argument is a dotted
 "attribute path" which will be looked up on the model using Django template
 semantics (dict lookup, attribute lookup, list index lookup). By default the attr
 argument is set to the field name.
 
-For the rest, the field properties are the same as elasticsearch-dsl
+For the rest, the field properties are the same as opensearch-py's DSL
 fields_.
 
 So for example you can use a custom analyzer_:
 
-.. _analyzer: http://elasticsearch-dsl.readthedocs.io/en/stable/persistence.html#analysis
-.. _types: https://www.elastic.co/guide/en/elasticsearch/reference/5.4/mapping-types.html
+.. _analyzer: https://opensearch-project.github.io/opensearch-py/
+.. _types: https://docs.opensearch.org/latest/field-types/
 
 .. code-block:: python
 
@@ -212,25 +212,25 @@ Available Fields
 
 - Simple Fields
 
-  - ``BooleanField(attr=None, **elasticsearch_properties)``
-  - ``ByteField(attr=None, **elasticsearch_properties)``
-  - ``CompletionField(attr=None, **elasticsearch_properties)``
-  - ``DateField(attr=None, **elasticsearch_properties)``
-  - ``DoubleField(attr=None, **elasticsearch_properties)``
-  - ``FileField(attr=None, **elasticsearch_properties)``
-  - ``FloatField(attr=None, **elasticsearch_properties)``
-  - ``IntegerField(attr=None, **elasticsearch_properties)``
-  - ``IpField(attr=None, **elasticsearch_properties)``
-  - ``KeywordField(attr=None, **elasticsearch_properties)``
-  - ``GeoPointField(attr=None, **elasticsearch_properties)``
-  - ``GeoShapeField(attr=None, **elasticsearch_properties)``
-  - ``ShortField(attr=None, **elasticsearch_properties)``
-  - ``TextField(attr=None, **elasticsearch_properties)``
+  - ``BooleanField(attr=None, **opensearch_properties)``
+  - ``ByteField(attr=None, **opensearch_properties)``
+  - ``CompletionField(attr=None, **opensearch_properties)``
+  - ``DateField(attr=None, **opensearch_properties)``
+  - ``DoubleField(attr=None, **opensearch_properties)``
+  - ``FileField(attr=None, **opensearch_properties)``
+  - ``FloatField(attr=None, **opensearch_properties)``
+  - ``IntegerField(attr=None, **opensearch_properties)``
+  - ``IpField(attr=None, **opensearch_properties)``
+  - ``KeywordField(attr=None, **opensearch_properties)``
+  - ``GeoPointField(attr=None, **opensearch_properties)``
+  - ``GeoShapeField(attr=None, **opensearch_properties)``
+  - ``ShortField(attr=None, **opensearch_properties)``
+  - ``TextField(attr=None, **opensearch_properties)``
 
 - Complex Fields
 
-  - ``ObjectField(properties, attr=None, **elasticsearch_properties)``
-  - ``NestedField(properties, attr=None, **elasticsearch_properties)``
+  - ``ObjectField(properties, attr=None, **opensearch_properties)``
+  - ``NestedField(properties, attr=None, **opensearch_properties)``
 
 ``properties`` is a dict where the key is a field name, and the value is a field
 instance.
@@ -238,8 +238,8 @@ instance.
 
 Field Mapping
 =============
-Django Elasticsearch DSL maps most of the django fields
-appropriate Elasticsearch Field. You can find the field
+django-opensearchpy maps most of the django fields
+appropriate OpenSearch Field. You can find the field
 mapping on `documents.py` file in the `model_field_class_to_field_class`
 variable. If you need to change the behavior of this mapping, or add mapping
 for your custom field, you can do so by overwriting the classmethod
@@ -251,7 +251,7 @@ Like following
 
     from django_opensearchpy.fields import DEDField
 
-    class MyCustomDEDField(DEDField, ElasticsearchField):
+    class MyCustomDEDField(DEDField, OpenSearchField):
         pass
 
     @classmethod
@@ -263,13 +263,13 @@ Like following
 Document id
 ===========
 
-The elasticsearch document id (``_id``) is not strictly speaking a field, as it is not
+The OpenSearch document id (``_id``) is not strictly speaking a field, as it is not
 part of the document itself. The default behavior of ``django_opensearchpy``
 is to use the primary key of the model as the document's id (``pk`` or ``id``).
 Nevertheless, it can sometimes be useful to change this default behavior. For this, one
 can redefine the ``generate_id(cls, instance)`` class method of the ``Document`` class.
 
-For example, to use an article's slug as the elasticsearch ``_id`` instead of the
+For example, to use an article's slug as the OpenSearch ``_id`` instead of the
 article's integer id, one could use:
 
 .. code-block:: python

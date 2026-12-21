@@ -91,6 +91,21 @@ None of these were fixed during adoption.
 - Compared test by test with the Django runner (elasticsearch 9.0.5, realtime, no server, run with verbosity 2): the outcomes are **identical**. 87 passed, 8 errors (the same 8 `SearchIndexTestCase` tests, reported by pytest as failures) and 15 skipped.
 - The one difference is in the counts, not the outcomes. pytest reports the other processor's DocType class as 31 skipped tests (46 skipped in total), where Django reported it as one skipped `setUpClass`.
 
+### After the OpenSearch port
+
+`uv run pytest --opensearch --signal-processor {realtime,celery}` against a local OpenSearch 3.10.1 (single node, security off), opensearch-py 3.2.0, Python 3.13, Django 5.2, on 2026-12-21:
+
+| Stage | Processor | Passed | Failed | Skipped |
+|---|---|---|---|---|
+| Port only (`f21f213`) | realtime | 110 | 0 | 31 |
+| Port only (`f21f213`) | celery | 107 | 3 | 31 |
+| With the fixes | realtime | 125 | 0 | 31 |
+| With the fixes | celery | 125 | 0 | 31 |
+
+- The three celery failures after the port are upstream's delete bug above; the delete fix (`12a5af5`) turns them green.
+- The 31 skips are the other processor's DocType class, as above. The 15 fork tests added with the fixes account for the rise from 110.
+- Without a server, the 8 `SearchIndexTestCase` tests still fail, as in the baseline.
+
 ## Our changes
 
 | Commit | What | Upstream this? |
@@ -111,7 +126,22 @@ None of these were fixed during adoption.
 | `d615b2a` | ci: open an issue when upstream moves ahead | No - fork maintenance. |
 | `e11ec8e` | ci: keep dependencies current with renovate | No - fork maintenance. |
 | `36ce56b` | docs: record our modifications in NOTICE | No - Apache-2.0 obligations for our modifications. |
-| this commit | docs: repair links to files the adoption removed | No - fixes our own adoption changes. |
+| `a03982b` | docs: repair links to files the adoption removed | No - fixes our own adoption changes. |
+| `23d5a6c` | feat: run on opensearch-py instead of elasticsearch-py | No - the port is why this is a separate package. |
+| `9a75785` | feat: rename the settings to OPENSEARCH_DSL | No - part of the rename. |
+| `bd73448` | feat: rename the management command to opensearch_index | No - part of the rename. |
+| `f466c82` | ci: run the suite against opensearch 3.x | No - our CI. |
+| `f21f213` | docs: describe opensearch rather than elasticsearch | No - part of the port. |
+| `679f207` | feat: a setting naming the celery queue the processor uses | Yes - generic; offer as `ELASTICSEARCH_DSL_CELERY_QUEUE`. |
+| `24952f1` | fix: send the celery save tasks once the transaction commits | Yes - a correctness bug in upstream's processor. |
+| `b832e66` | fix: queue celery save tasks only for models the registry indexes | Yes - generic. |
+| `4d7a0ac` | fix: honour a document's select_related in the celery update task | Yes - generic, adds an optional `Django.select_related`. |
+| `58e3ab4` | feat: a public registry method listing an instance's related documents | Yes - small and generic. |
+| `9162fa5` | feat: a bulk reindex task and a queue_bulk_reindex helper | Yes - candidate; larger, so propose after the fixes. |
+| `12a5af5` | fix: process celery deletes after the commit, without writing back the deleted row | Yes - overlaps upstream PR #473; comment there rather than open a second PR. |
+| `84f1133` | fix: let celery bulk deletes succeed when the document is already gone | Yes - generic, pairs with the delete fix. |
+| `31ac4fe` | fix: let a document without a django model search | Yes - generic. |
+| this commit | docs: describe the port and list our fixes over upstream | No - our README and fork record. |
 
 ## Sync history
 

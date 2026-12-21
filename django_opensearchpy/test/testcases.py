@@ -2,7 +2,7 @@
 import re
 
 from django.test.utils import captured_stderr
-from elasticsearch.dsl.connections import connections
+from opensearchpy.connection.connections import connections
 
 from ..registries import registry
 

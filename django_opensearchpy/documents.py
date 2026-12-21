@@ -7,8 +7,8 @@ from functools import partial
 
 from django import VERSION as DJANGO_VERSION
 from django.db import models
-from elasticsearch.dsl import Document as DSLDocument
-from elasticsearch.helpers import bulk, parallel_bulk
+from opensearchpy import Document as DSLDocument
+from opensearchpy.helpers import bulk, parallel_bulk
 from six import iteritems
 
 from .exceptions import ModelFieldNotMappedError
@@ -86,9 +86,9 @@ class DocType(DSLDocument):
 
     @classmethod
     def search(cls, using=None, index=None):
-        return Search(
-            using=cls._get_using(using), index=cls._default_index(index), doc_type=[cls], model=cls.django.model
-        )
+        # A document that was never registered has no model, and its hits stay plain documents.
+        model = cls.django.model if hasattr(cls, "django") else None
+        return Search(using=cls._get_using(using), index=cls._default_index(index), doc_type=[cls], model=model)
 
     def get_queryset(self):
         """
@@ -146,7 +146,7 @@ class DocType(DSLDocument):
     @classmethod
     def get_model_field_class_to_field_class(cls):
         """
-        Returns dict of relationship from model field class to elasticsearch
+        Returns dict of relationship from model field class to OpenSearch
         field class
 
         You may want to override this if you have model field class not included
@@ -157,16 +157,14 @@ class DocType(DSLDocument):
     @classmethod
     def to_field(cls, field_name, model_field):
         """
-        Returns the elasticsearch field instance appropriate for the model
+        Returns the OpenSearch field instance appropriate for the model
         field class. This is a good place to hook into if you have more complex
-        model field to ES field logic
+        model field to OpenSearch field logic
         """
         try:
             return cls.get_model_field_class_to_field_class()[model_field.__class__](attr=field_name)
         except KeyError:
-            raise ModelFieldNotMappedError(
-                "Cannot convert model field {} to an Elasticsearch field!".format(field_name)
-            )
+            raise ModelFieldNotMappedError("Cannot convert model field {} to an OpenSearch field!".format(field_name))
 
     def bulk(self, actions, **kwargs):
         response = bulk(client=self._get_connection(), actions=actions, **kwargs)
@@ -189,7 +187,7 @@ class DocType(DSLDocument):
     def generate_id(cls, object_instance):
         """
         The default behavior is to use the Django object's pk (id) as the
-        elasticseach index id (_id). If needed, this method can be overloaded
+        OpenSearch index id (_id). If needed, this method can be overloaded
         to change this default behavior.
         """
         return object_instance.pk
@@ -209,7 +207,7 @@ class DocType(DSLDocument):
 
     def get_actions(self, object_list, action):
         """
-        Generate the elasticsearch payload.
+        Generate the OpenSearch payload.
         """
         return self._get_actions(object_list, action)
 
@@ -230,7 +228,7 @@ class DocType(DSLDocument):
 
     def update(self, thing, refresh=None, action="index", parallel=False, **kwargs):
         """
-        Update each document in ES for a model, iterable of models or queryset
+        Update each document in OpenSearch for a model, iterable of models or queryset
         """
         if refresh is not None:
             kwargs["refresh"] = refresh

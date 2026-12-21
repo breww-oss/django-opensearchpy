@@ -7,29 +7,29 @@ Quickstart
 Install and configure
 =====================
 
-Install Django Elasticsearch DSL::
+Install django-opensearchpy::
 
-    pip install django-elasticsearch-dsl
+    pip install django-opensearch-py's DSL
 
 
 Then add ``django_opensearchpy`` to the INSTALLED_APPS
 
-You must define ``ELASTICSEARCH_DSL`` in your django settings.
+You must define ``OPENSEARCH_DSL`` in your django settings.
 
 For example:
 
 .. code-block:: python
 
-    ELASTICSEARCH_DSL={
+    OPENSEARCH_DSL={
         'default': {
             'hosts': 'localhost:9200',
             'http_auth': ('username', 'password')
         }
     }
 
-``ELASTICSEARCH_DSL`` is then passed to ``elasticsearch-dsl-py.connections.configure`` (see here_).
+``OPENSEARCH_DSL`` is then passed to ``opensearch-py's ``connections.configure```` (see here_).
 
-.. _here: http://elasticsearch-dsl.readthedocs.io/en/stable/configuration.html#multiple-clusters
+.. _here: https://opensearch-project.github.io/opensearch-py/
 
 Declare data to index
 =====================
@@ -50,10 +50,10 @@ Then for a model:
             (4, "SUV"),
         ])
 
-To make this model work with Elasticsearch,
+To make this model work with OpenSearch,
 create a subclass of ``django_opensearchpy.Document``,
 create a ``class Index`` inside the ``Document`` class
-to define your Elasticsearch indices, names, settings etc
+to define your OpenSearch indices, names, settings etc
 and at last register the class using ``registry.register_document`` decorator.
 It is required to define ``Document`` class in  ``documents.py`` in your app directory.
 
@@ -69,16 +69,16 @@ It is required to define ``Document`` class in  ``documents.py`` in your app dir
     @registry.register_document
     class CarDocument(Document):
         class Index:
-            # Name of the Elasticsearch index
+            # Name of the OpenSearch index
             name = 'cars'
-            # See Elasticsearch Indices API reference for available settings
+            # See OpenSearch Indices API reference for available settings
             settings = {'number_of_shards': 1,
                         'number_of_replicas': 0}
 
         class Django:
             model = Car # The model associated with this Document
 
-            # The fields of the model you want to be indexed in Elasticsearch
+            # The fields of the model you want to be indexed in OpenSearch
             fields = [
                 'name',
                 'color',
@@ -86,26 +86,30 @@ It is required to define ``Document`` class in  ``documents.py`` in your app dir
                 'type',
             ]
 
-            # Ignore auto updating of Elasticsearch when a model is saved
+            # Ignore auto updating of OpenSearch when a model is saved
             # or deleted:
             # ignore_signals = True
 
             # Configure how the index should be refreshed after an update.
-            # See Elasticsearch documentation for supported options:
-            # https://www.elastic.co/guide/en/elasticsearch/reference/master/docs-refresh.html
-            # This per-Document setting overrides settings.ELASTICSEARCH_DSL_AUTO_REFRESH.
+            # See OpenSearch documentation for supported options:
+            # https://docs.opensearch.org/latest/api-reference/document-apis/index-document/
+            # This per-Document setting overrides settings.OPENSEARCH_DSL_AUTO_REFRESH.
             # auto_refresh = False
 
             # Paginate the django queryset used to populate the index with the specified size
             # (by default it uses the database driver's default setting)
             # queryset_pagination = 5000
 
+            # Relations the Celery signal processor's update tasks load with select_related(),
+            # in the same query as the row they index:
+            # select_related = ['manufacturer']
+
 Populate
 ========
 
-To create and populate the Elasticsearch index and mapping use the search_index command::
+To create and populate the OpenSearch index and mapping use the opensearch_index command::
 
-    $ ./manage.py search_index --rebuild
+    $ ./manage.py opensearch_index --rebuild
 
 Now, when you do something like:
 
@@ -119,12 +123,12 @@ Now, when you do something like:
     )
     car.save()
 
-The object will be saved in Elasticsearch too (using a signal handler).
+The object will be saved in OpenSearch too (using a signal handler).
 
 Search
 ======
 
-To get an elasticsearch-dsl-py Search_ instance, use:
+To get an opensearch-py's DSL Search_ instance, use:
 
 .. code-block:: python
 
@@ -139,19 +143,19 @@ To get an elasticsearch-dsl-py Search_ instance, use:
             "Car name : {}, description {}".format(hit.name, hit.description)
         )
 
-The previous example returns a result specific to elasticsearch_dsl_,
+The previous example returns a result specific to opensearch_dsl_,
 but it is also possible to convert the elastisearch result into a real django queryset,
 just be aware that this costs a sql request to retrieve the model instances
 with the ids returned by the elastisearch query.
 
-.. _Search: https://elasticsearch-dsl.readthedocs.io/en/latest/search_dsl.html#the-search-object
-.. _elasticsearch_dsl: http://elasticsearch-dsl.readthedocs.io/en/latest/search_dsl.html#response
+.. _Search: https://opensearch-project.github.io/opensearch-py/
+.. _opensearch_dsl: https://opensearch-project.github.io/opensearch-py/
 
 .. code-block:: python
 
     s = CarDocument.search().filter("term", color="blue")[:30]
     qs = s.to_queryset()
     # qs is just a django queryset and it is called with order_by to keep
-    # the same order as the elasticsearch result.
+    # the same order as the OpenSearch result.
     for car in qs:
         print(car.name)

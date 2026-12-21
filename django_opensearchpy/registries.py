@@ -4,7 +4,7 @@ from copy import deepcopy
 from itertools import chain
 
 from django.core.exceptions import ImproperlyConfigured, ObjectDoesNotExist
-from elasticsearch.dsl import AttrDict
+from opensearchpy.helpers.utils import AttrDict
 from six import iteritems, iterkeys, itervalues
 
 from django_opensearchpy.exceptions import RedeclaredFieldError
@@ -50,7 +50,7 @@ class DocumentRegistry(object):
         if not django_attr.model:
             raise ImproperlyConfigured("You must specify the django model")
 
-        # Add The model fields into elasticsearch mapping field
+        # Add The model fields into the OpenSearch mapping
         model_field_names = getattr(document.Django, "fields", [])
         mapping_fields = document._doc_type.mapping.properties.properties.to_dict().keys()
 
@@ -69,6 +69,7 @@ class DocumentRegistry(object):
         django_attr.auto_refresh = getattr(django_meta, "auto_refresh", DEDConfig.auto_refresh_enabled())
         django_attr.related_models = getattr(django_meta, "related_models", [])
         django_attr.queryset_pagination = getattr(django_meta, "queryset_pagination", None)
+        django_attr.select_related = list(getattr(django_meta, "select_related", []))
 
         # Add django attribute in the document class with all the django attribute
         setattr(document, "django", django_attr)
@@ -86,11 +87,17 @@ class DocumentRegistry(object):
 
         return document
 
-    def _get_related_doc(self, instance):
+    def get_related_documents(self, instance):
+        """
+        The Document classes that list ``instance``'s model in their ``Django.related_models``.
+        """
         for model in self._related_models.get(instance.__class__, []):
             for doc in self._models[model]:
                 if instance.__class__ in doc.django.related_models:
                     yield doc
+
+    # Upstream's name, kept for code that already calls it.
+    _get_related_doc = get_related_documents
 
     def update_related(self, instance, **kwargs):
         """
@@ -99,7 +106,7 @@ class DocumentRegistry(object):
         if not DEDConfig.autosync_enabled():
             return
 
-        for doc in self._get_related_doc(instance):
+        for doc in self.get_related_documents(instance):
             doc_instance = doc()
             try:
                 related = doc_instance.get_instances_from_related(instance)
@@ -116,7 +123,7 @@ class DocumentRegistry(object):
         if not DEDConfig.autosync_enabled():
             return
 
-        for doc in self._get_related_doc(instance):
+        for doc in self.get_related_documents(instance):
             doc_instance = doc(related_instance_to_ignore=instance)
             try:
                 related = doc_instance.get_instances_from_related(instance)
@@ -128,7 +135,7 @@ class DocumentRegistry(object):
 
     def update(self, instance, **kwargs):
         """
-        Update all the elasticsearch documents attached to this model (if their
+        Update all the OpenSearch documents attached to this model (if their
         ignore_signals flag allows it)
         """
         if not DEDConfig.autosync_enabled():
@@ -141,7 +148,7 @@ class DocumentRegistry(object):
 
     def delete(self, instance, **kwargs):
         """
-        Delete all the elasticsearch documents attached to this model (if their
+        Delete all the OpenSearch documents attached to this model (if their
         ignore_signals flag allows it)
         """
         self.update(instance, action="delete", **kwargs)

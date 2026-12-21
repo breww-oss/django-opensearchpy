@@ -1,7 +1,7 @@
 from django.db import models
 from mock import Mock
 
-from django_elasticsearch_dsl.documents import DocType
+from django_opensearchpy.documents import DocType
 
 
 class WithFixturesMixin(object):

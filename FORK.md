@@ -31,7 +31,10 @@ It was not proposed upstream. Upstream has been quiet since July 2025, and an Op
 
 ## Naming
 
-<!-- filled in by the package identity commit -->
+- Distribution name: `django-opensearchpy` (PyPI)
+- Import name: `django_opensearchpy`
+- Rename depth: **full rename**. The module directory and every internal import changed, so this is not a drop-in replacement for `django_elasticsearch_dsl`; the README says so. It also lets both packages be installed side by side while a project migrates.
+- The settings (`ELASTICSEARCH_DSL*` to `OPENSEARCH_DSL*`) and the management command (`search_index` to `opensearch_index`) are renamed by the OpenSearch port, not here.
 
 ## Versions
 

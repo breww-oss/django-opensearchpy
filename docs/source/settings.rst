@@ -33,11 +33,11 @@ An example:
 
 .. code-block:: python
 
-    ELASTICSEARCH_DSL_SIGNAL_PROCESSOR = 'django_elasticsearch_dsl.signals.RealTimeSignalProcessor'
+    ELASTICSEARCH_DSL_SIGNAL_PROCESSOR = 'django_opensearchpy.signals.RealTimeSignalProcessor'
 
-Defaults to ``django_elasticsearch_dsl.signals.RealTimeSignalProcessor``.
+Defaults to ``django_opensearchpy.signals.RealTimeSignalProcessor``.
 
-Options: ``django_elasticsearch_dsl.signals.RealTimeSignalProcessor`` \ ``django_elasticsearch_dsl.signals.CelerySignalProcessor``
+Options: ``django_opensearchpy.signals.RealTimeSignalProcessor`` \ ``django_opensearchpy.signals.CelerySignalProcessor``
 
 In this ``CelerySignalProcessor`` implementation,
 Create and update operations will record the updated data primary key from the database and delay the time to find the association to ensure eventual consistency.

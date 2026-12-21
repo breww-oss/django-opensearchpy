@@ -3,8 +3,8 @@ from unittest import TestCase
 from django.conf import settings
 from mock import Mock
 
-from django_elasticsearch_dsl import Index
-from django_elasticsearch_dsl.registries import DocumentRegistry
+from django_opensearchpy import Index
+from django_opensearchpy.registries import DocumentRegistry
 
 from .fixtures import WithFixturesMixin
 

@@ -6,7 +6,7 @@ from django.core.exceptions import ImproperlyConfigured, ObjectDoesNotExist
 from elasticsearch.dsl import AttrDict
 from six import iteritems, iterkeys, itervalues
 
-from django_elasticsearch_dsl.exceptions import RedeclaredFieldError
+from django_opensearchpy.exceptions import RedeclaredFieldError
 
 from .apps import DEDConfig
 

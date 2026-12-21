@@ -14,7 +14,7 @@ from elasticsearch.dsl import Index as DSLIndex
 from elasticsearch.exceptions import NotFoundError
 from six import StringIO
 
-from django_elasticsearch_dsl.test import ESTestCase, is_es_online
+from django_opensearchpy.test import ESTestCase, is_es_online
 from tests import ES_MAJOR_VERSION
 
 from .documents import (

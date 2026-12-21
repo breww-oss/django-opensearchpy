@@ -316,7 +316,7 @@ wheels = [
 ]
 
 [[package]]
-name = "django-elasticsearch-dsl"
+name = "django-opensearchpy"
 version = "9.0"
 source = { editable = "." }
 dependencies = [

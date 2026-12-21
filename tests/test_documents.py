@@ -12,13 +12,13 @@ else:
 from elasticsearch.dsl import GeoPoint, InnerDoc
 from mock import Mock, patch
 
-from django_elasticsearch_dsl import fields
-from django_elasticsearch_dsl.documents import DocType
-from django_elasticsearch_dsl.exceptions import (
+from django_opensearchpy import fields
+from django_opensearchpy.documents import DocType
+from django_opensearchpy.exceptions import (
     ModelFieldNotMappedError,
     RedeclaredFieldError,
 )
-from django_elasticsearch_dsl.registries import registry
+from django_opensearchpy.registries import registry
 from tests import ES_MAJOR_VERSION
 
 from .models import Article
@@ -234,7 +234,7 @@ class BaseDocTypeTestCase(object):
     def test_model_instance_update(self):
         doc = CarDocument()
         car = Car(name="Type 57", price=5400000.0, not_indexed="not_indexex", pk=51)
-        with patch("django_elasticsearch_dsl.documents.bulk") as mock:
+        with patch("django_opensearchpy.documents.bulk") as mock:
             doc.update(car)
             actions = [
                 {
@@ -258,7 +258,7 @@ class BaseDocTypeTestCase(object):
         doc = CarDocument()
         car = Car(name="Type 57", price=5400000.0, not_indexed="not_indexex", pk=51)
         car2 = Car(name=_("Type 42"), price=50000.0, not_indexed="not_indexex", pk=31)
-        with patch("django_elasticsearch_dsl.documents.bulk") as mock:
+        with patch("django_opensearchpy.documents.bulk") as mock:
             doc.update([car, car2], action="update")
             actions = [
                 {
@@ -293,7 +293,7 @@ class BaseDocTypeTestCase(object):
         doc = CarDocument()
         doc.django.auto_refresh = False
         car = Car()
-        with patch("django_elasticsearch_dsl.documents.bulk") as mock:
+        with patch("django_opensearchpy.documents.bulk") as mock:
             doc.update(car)
             self.assertNotIn("refresh", mock.call_args_list[0][1])
 
@@ -301,7 +301,7 @@ class BaseDocTypeTestCase(object):
         doc = CarDocument()
         doc.django.auto_refresh = False
         car = Car()
-        with patch("django_elasticsearch_dsl.documents.bulk") as mock:
+        with patch("django_opensearchpy.documents.bulk") as mock:
             doc.update(car, refresh=True)
             self.assertEqual(mock.call_args_list[0][1]["refresh"], True)
 
@@ -309,7 +309,7 @@ class BaseDocTypeTestCase(object):
         doc = CarDocument()
         doc.django.auto_refresh = False
         car = Car()
-        with patch("django_elasticsearch_dsl.documents.bulk") as mock:
+        with patch("django_opensearchpy.documents.bulk") as mock:
             doc.update(car, refresh="wait_for")
             self.assertEqual(mock.call_args_list[0][1]["refresh"], "wait_for")
 
@@ -317,7 +317,7 @@ class BaseDocTypeTestCase(object):
         doc = CarDocument()
         doc.django.auto_refresh = "wait_for"
         car = Car()
-        with patch("django_elasticsearch_dsl.documents.bulk") as mock:
+        with patch("django_opensearchpy.documents.bulk") as mock:
             doc.update(car)
             self.assertEqual(mock.call_args_list[0][1]["refresh"], "wait_for")
 
@@ -325,7 +325,7 @@ class BaseDocTypeTestCase(object):
         doc = CarDocument()
         doc.django.auto_refresh = True
         car = Car()
-        with patch("django_elasticsearch_dsl.documents.bulk") as mock:
+        with patch("django_opensearchpy.documents.bulk") as mock:
             doc.update(car, refresh=False)
             self.assertEqual(mock.call_args_list[0][1]["refresh"], False)
 
@@ -340,8 +340,8 @@ class BaseDocTypeTestCase(object):
         car2 = Car()
         car3 = Car()
 
-        bulk = "django_elasticsearch_dsl.documents.bulk"
-        parallel_bulk = "django_elasticsearch_dsl.documents.parallel_bulk"
+        bulk = "django_opensearchpy.documents.bulk"
+        parallel_bulk = "django_opensearchpy.documents.parallel_bulk"
         with patch(bulk) as mock_bulk, patch(parallel_bulk) as mock_parallel_bulk:
             doc.update([car1, car2, car3])
             self.assertEqual(3, len(list(mock_bulk.call_args_list[0][1]["actions"])))
@@ -357,8 +357,8 @@ class BaseDocTypeTestCase(object):
         car1 = Car()
         car2 = Car()
         car3 = Car()
-        bulk = "django_elasticsearch_dsl.documents.bulk"
-        parallel_bulk = "django_elasticsearch_dsl.documents.parallel_bulk"
+        bulk = "django_opensearchpy.documents.bulk"
+        parallel_bulk = "django_opensearchpy.documents.parallel_bulk"
         with patch(bulk) as mock_bulk, patch(parallel_bulk) as mock_parallel_bulk:
             doc.update([car1, car2, car3], parallel=True)
             self.assertEqual(mock_bulk.call_count, 0, "bulk is not called")
@@ -372,19 +372,19 @@ class BaseDocTypeTestCase(object):
 
         expect = {
             "color": (
-                "<class 'django_elasticsearch_dsl.fields.TextField'>",
+                "<class 'django_opensearchpy.fields.TextField'>",
                 ("<class 'method'>", "<type 'instancemethod'>"),
             ),  # py3, py2
             "type": (
-                "<class 'django_elasticsearch_dsl.fields.TextField'>",
+                "<class 'django_opensearchpy.fields.TextField'>",
                 ("<class 'functools.partial'>", "<type 'functools.partial'>"),
             ),
             "name": (
-                "<class 'django_elasticsearch_dsl.fields.TextField'>",
+                "<class 'django_opensearchpy.fields.TextField'>",
                 ("<class 'functools.partial'>", "<type 'functools.partial'>"),
             ),
             "price": (
-                "<class 'django_elasticsearch_dsl.fields.DoubleField'>",
+                "<class 'django_opensearchpy.fields.DoubleField'>",
                 ("<class 'functools.partial'>", "<type 'functools.partial'>"),
             ),
         }
@@ -421,7 +421,7 @@ class BaseDocTypeTestCase(object):
 
     # Mock the elasticsearch connection because we need to execute the bulk so that the generator
     # got iterated and generate_id called.
-    # If we mock the bulk in django_elasticsearch_dsl.document
+    # If we mock the bulk in django_opensearchpy.document
     # the actual bulk will be never called and the test will fail
     @patch("elasticsearch.dsl.connections.Elasticsearch.bulk")
     def test_default_generate_id_is_called(self, _):
@@ -486,7 +486,7 @@ class BaseDocTypeTestCase(object):
         car1 = Car()
         car2 = Car()
         car3 = Car()
-        should_index_object = "django_elasticsearch_dsl.documents.DocType.should_index_object"
+        should_index_object = "django_opensearchpy.documents.DocType.should_index_object"
         with patch(should_index_object) as mock_should_index_object:
             doc.update([car1, car2, car3])
             # As we are indexing 3 object, it should be called 3 times
@@ -523,8 +523,8 @@ class BaseDocTypeTestCase(object):
 
 
 class RealTimeDocTypeTestCase(BaseDocTypeTestCase, TestCase):
-    TARGET_PROCESSOR = "django_elasticsearch_dsl.signals.RealTimeSignalProcessor"
+    TARGET_PROCESSOR = "django_opensearchpy.signals.RealTimeSignalProcessor"
 
 
 class CeleryDocTypeTestCase(BaseDocTypeTestCase, TestCase):
-    TARGET_PROCESSOR = "django_elasticsearch_dsl.signals.CelerySignalProcessor"
+    TARGET_PROCESSOR = "django_opensearchpy.signals.CelerySignalProcessor"

@@ -10,8 +10,8 @@ else:
 from mock import Mock, NonCallableMock
 from six import string_types
 
-from django_elasticsearch_dsl.exceptions import VariableLookupError
-from django_elasticsearch_dsl.fields import (
+from django_opensearchpy.exceptions import VariableLookupError
+from django_opensearchpy.fields import (
     BooleanField,
     ByteField,
     CompletionField,

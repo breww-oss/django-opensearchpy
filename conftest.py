@@ -4,8 +4,8 @@ import django
 from django.conf import settings
 
 PROCESSOR_CLASSES = {
-    "realtime": "django_elasticsearch_dsl.signals.RealTimeSignalProcessor",
-    "celery": "django_elasticsearch_dsl.signals.CelerySignalProcessor",
+    "realtime": "django_opensearchpy.signals.RealTimeSignalProcessor",
+    "celery": "django_opensearchpy.signals.CelerySignalProcessor",
 }
 
 
@@ -55,7 +55,7 @@ def pytest_configure(config):
             "django.contrib.auth",
             "django.contrib.contenttypes",
             "django.contrib.sites",
-            "django_elasticsearch_dsl",
+            "django_opensearchpy",
             "tests",
         ],
         SITE_ID=1,

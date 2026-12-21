@@ -50,9 +50,9 @@ The port:
 - Runs on [opensearch-py](https://github.com/opensearch-project/opensearch-py) 3.x against OpenSearch 3.x, in place of elasticsearch-py.
 - The settings are named `OPENSEARCH_DSL*` (`OPENSEARCH_DSL`, `OPENSEARCH_DSL_AUTOSYNC`, `OPENSEARCH_DSL_AUTO_REFRESH`,
   `OPENSEARCH_DSL_INDEX_SETTINGS`, `OPENSEARCH_DSL_PARALLEL`, `OPENSEARCH_DSL_SIGNAL_PROCESSOR`).
-- The management command is `opensearch_index`, with the same flags as upstream's `search_index`.
+- The management command is `opensearch_index`, with upstream's `search_index` flags plus `--no-catch-up`.
 
-Fixes, mostly to the Celery signal processor:
+Fixes to the signal processors:
 
 1. **Only indexed models queue tasks.** A save queues the update task only for a model a document indexes, and the
    related task only for a model a document lists in `related_models`. Upstream queued both for every save of every model.
@@ -68,10 +68,38 @@ Fixes, mostly to the Celery signal processor:
 6. **Bulk reindexing.** `queue_bulk_reindex(model, pks)` reindexes rows changed by writes that send no `post_save`
    (`QuerySet.update()`, `bulk_update()`), in chunks, through `bulk_registry_update_task`. Related documents reindex
    the same way.
-7. **`Document.search()` works for a document with no Django model.**
-8. **`OPENSEARCH_DSL_CELERY_QUEUE`** names the Celery queue the processor's tasks go to.
+7. **`OPENSEARCH_DSL_CELERY_QUEUE`** names the Celery queue the processor's tasks go to.
+8. **Both processors keep the index in line with the database.** The real-time processor also waits for the commit
+   now, so a rolled-back save or delete never reaches the index. Every path reads the row back and indexes it only if
+   the document's `get_queryset()` returns it and `should_index_object()` accepts it; otherwise it deletes the row's
+   document, so a soft-deleted row leaves the index. Upstream's celery tasks skipped such rows and left them searchable.
+9. **Proxy models and multi-table children** update the documents of their concrete and parent models.
+10. **`queue_bulk_reindex()` reindexes the documents that embed the rows** through `related_models`, celery deletes
+    honour `auto_refresh`, and the related paths honour `ignore_signals`.
 
-It also adds `registry.get_related_documents(instance)`, a public name for upstream's `_get_related_doc`.
+Fixes to the `opensearch_index` command:
+
+1. **A plain `--rebuild` of an index behind an alias recreates it.** Upstream deleted it and created nothing, so the
+   next write auto-created it with a guessed mapping.
+2. **`--rebuild --use-alias` catches up** with writes made while the new indices were populated, and no longer
+   leaves the process's indices renamed, which made a second rebuild delete the live alias.
+3. **`--populate` refreshes each index once**, at the end, rather than after every bulk chunk, and `--models`
+   matches app labels in any case.
+4. **The indexing queryset can use `prefetch_related`**, which crashed on Django 5.0+.
+
+Other fixes:
+
+1. **`Document.search()` works for a document with no Django model.**
+2. **`OPENSEARCH_DSL_INDEX_SETTINGS` acts as defaults**: settings a document's index declares win.
+3. **Documents declaring the same index name share one index**, so it is created with all their mappings.
+4. **`get_id_field()`** lets `to_queryset()` match hits back to rows for a document that overrides `generate_id()`.
+5. **`post_index` receivers get the actions that were sent**, not a spent generator.
+6. **`ListField`** reads its value once and honours the value to ignore.
+
+It also adds `registry.get_related_documents(instance)`, a public name for upstream's `_get_related_doc`, and renames
+`DjangoElasticsearchDslError`, `ESTestCase` and `is_es_online` to `DjangoOpenSearchError`, `OpenSearchTestCase` and
+`is_opensearch_online`, keeping the old names as aliases. It requires Django 5.2 or later and Python 3.12 or later,
+and no longer depends on `six`.
 
 # Django OpenSearch DSL
 

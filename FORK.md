@@ -42,7 +42,8 @@ Continues upstream's line. First Breww release is the next minor above upstream'
 
 | Our version | Upstream base | Date |
 |---|---|---|
-| 9.1.0 | 9.0 (`49cea31`) | unreleased |
+| 9.1.0 | 9.0 (`49cea31`) | 2026-12-21 |
+| 10.0.0 | 9.0 (`49cea31`) | unreleased: drops Django < 5.2 and Python < 3.12, and changes when and what the signal processors index |
 
 python-semantic-release writes the version, from conventional commits. It counts from a `v9.0.0` tag on the fork point, `49cea31`, which stands for upstream's 9.0 release (upstream never tagged it). The tag has to be pushed before the first release, or the tool counts from 0.0.0. With it in place, the first `feat` commit releases 9.1.0.
 
@@ -106,6 +107,21 @@ None of these were fixed during adoption.
 - The 31 skips are the other processor's DocType class, as above. The 15 fork tests added with the fixes account for the rise from 110.
 - Without a server, the 8 `SearchIndexTestCase` tests still fail, as in the baseline.
 
+### After the audit fixes
+
+`uv run pytest --opensearch --signal-processor {realtime,celery}` against a local OpenSearch 3.10.1 (single node, security off), opensearch-py 3.2.0, on 2026-12-21:
+
+| Python | Django | Processor | Passed | Failed | Skipped |
+|---|---|---|---|---|---|
+| 3.14 | 6.1 | realtime | 144 | 0 | 31 |
+| 3.14 | 6.1 | celery | 144 | 0 | 31 |
+| 3.14 | 5.2 | realtime | 144 | 0 | 31 |
+| 3.14 | 5.2 | celery | 144 | 0 | 31 |
+
+- The 19 tests added since the port cover the audit's fixes: index consistency on both processors, the rebuild paths, `get_id_field()`, the registry, `ListField` and `post_index`.
+- The 31 skips are still the other processor's DocType class.
+- CI also runs Python 3.12 with Django 5.2 (the floor) and Python 3.13 with Django 6.0.
+
 ## Our changes
 
 | Commit | What | Upstream this? |
@@ -141,7 +157,20 @@ None of these were fixed during adoption.
 | `12a5af5` | fix: process celery deletes after the commit, without writing back the deleted row | Yes - overlaps upstream PR #473; comment there rather than open a second PR. |
 | `84f1133` | fix: let celery bulk deletes succeed when the document is already gone | Yes - generic, pairs with the delete fix. |
 | `31ac4fe` | fix: let a document without a django model search | Yes - generic. |
-| this commit | docs: describe the port and list our fixes over upstream | No - our README and fork record. |
+| `68d6bcb` | docs: describe the port and list our fixes over upstream | No - our README and fork record. |
+| `b2f844b` | ci: open the upstream-watch issue in this repository, not upstream's | No - fork maintenance. |
+| `cdd98f0` | build!: require Django 5.2+ and Python 3.12+, and drop six and mock | Possibly - upstream still claims Django 4.2; dropping six would help them, but the floor is our call. |
+| `7b799a6` | fix: let the indexing queryset use prefetch_related on Django 5.0+ | Yes - generic crash fix. |
+| `1713e25` | fix: give post_index receivers the actions that were sent, not a spent generator | Yes - generic. |
+| `5657428` | fix: keep a document's own index settings, share one index per name, and report a missing Django class | Yes - generic; the test registry isolation is ours. |
+| `9a98103` | fix: read a ListField's value once and honour the value to ignore, and match --models app labels in any case | Yes - small and generic. |
+| `9fe1aad` | feat!: keep the index in line with the database on every path | Possibly - it changes the real-time processor's behaviour, so offer it as a discussion first. |
+| `de96b40` | fix: make rebuilds safe on aliased and live indices, and refresh once per populate | Yes - generic; the catch-up pass may want discussing. |
+| `f9deb78` | feat: a get_id_field() hook, so to_queryset() works for documents that override generate_id() | Yes - generic. |
+| `1e5bc9e` | refactor: name the base exception and test helpers for OpenSearch, keeping the old names as aliases | No - part of the rename; the double-suffix fix in the test case is generic. |
+| `a3b794c` | test: restore the settings and document options tests change | Yes - test hygiene. |
+| `fa283f0` | docs: repair the quickstart and Sphinx config, and drop the example project and Read the Docs config | No - mostly port damage; upstream may want the example removed, but that is their call. |
+| this commit | docs: record the audit fixes in the readme and fork record | No - our README and fork record. |
 
 ## Sync history
 

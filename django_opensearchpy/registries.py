@@ -4,7 +4,7 @@ from copy import deepcopy
 from itertools import chain
 
 from django.core.exceptions import ImproperlyConfigured, ObjectDoesNotExist
-from elasticsearch.dsl import AttrDict
+from opensearchpy.helpers.utils import AttrDict
 from six import iteritems, iterkeys, itervalues
 
 from django_opensearchpy.exceptions import RedeclaredFieldError
@@ -50,7 +50,7 @@ class DocumentRegistry(object):
         if not django_attr.model:
             raise ImproperlyConfigured("You must specify the django model")
 
-        # Add The model fields into elasticsearch mapping field
+        # Add The model fields into the OpenSearch mapping
         model_field_names = getattr(document.Django, "fields", [])
         mapping_fields = document._doc_type.mapping.properties.properties.to_dict().keys()
 
@@ -128,7 +128,7 @@ class DocumentRegistry(object):
 
     def update(self, instance, **kwargs):
         """
-        Update all the elasticsearch documents attached to this model (if their
+        Update all the OpenSearch documents attached to this model (if their
         ignore_signals flag allows it)
         """
         if not DEDConfig.autosync_enabled():
@@ -141,7 +141,7 @@ class DocumentRegistry(object):
 
     def delete(self, instance, **kwargs):
         """
-        Delete all the elasticsearch documents attached to this model (if their
+        Delete all the OpenSearch documents attached to this model (if their
         ignore_signals flag allows it)
         """
         self.update(instance, action="delete", **kwargs)

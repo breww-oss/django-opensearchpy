@@ -10,8 +10,8 @@ if django.VERSION < (4, 0):
 else:
     from django.utils.translation import gettext_lazy as _
 
-from elasticsearch.dsl import GeoPoint, InnerDoc
 from mock import Mock, patch
+from opensearchpy import GeoPoint, InnerDoc
 
 from django_opensearchpy import fields
 from django_opensearchpy.documents import DocType
@@ -424,7 +424,7 @@ class BaseDocTypeTestCase(object):
     # got iterated and generate_id called.
     # If we mock the bulk in django_opensearchpy.document
     # the actual bulk will be never called and the test will fail
-    @patch("elasticsearch.dsl.connections.Elasticsearch.bulk")
+    @patch("opensearchpy.OpenSearch.bulk")
     def test_default_generate_id_is_called(self, _):
         article = Article(
             id=124594,
@@ -451,7 +451,7 @@ class BaseDocTypeTestCase(object):
             d.update(article)
             patched_method.assert_called()
 
-    @patch("elasticsearch.dsl.connections.Elasticsearch.bulk")
+    @patch("opensearchpy.OpenSearch.bulk")
     def test_custom_generate_id_is_called(self, mock_bulk):
         article = Article(
             id=54218,
@@ -476,12 +476,12 @@ class BaseDocTypeTestCase(object):
         d = ArticleDocument()
         d.update(article)
 
-        # Get the data from the elasticsearch low level API because
+        # Get the data from the opensearch-py low level API because
         # The generator get executed there.
-        data = json.loads(mock_bulk.call_args[1]["operations"][1])
+        data = json.loads(mock_bulk.call_args[1]["body"].splitlines()[1])
         assert data["slug"] == article.slug
 
-    @patch("elasticsearch.dsl.connections.Elasticsearch.bulk")
+    @patch("opensearchpy.OpenSearch.bulk")
     def test_should_index_object_is_called(self, mock_bulk):
         doc = CarDocument()
         car1 = Car()
@@ -493,7 +493,7 @@ class BaseDocTypeTestCase(object):
             # As we are indexing 3 object, it should be called 3 times
             self.assertEqual(mock_should_index_object.call_count, 3, "should_index_object is called")
 
-    @patch("elasticsearch.dsl.connections.Elasticsearch.bulk")
+    @patch("opensearchpy.OpenSearch.bulk")
     def test_should_index_object_working_perfectly(self, mock_bulk):
         article1 = Article(slug="article1")
         article2 = Article(slug="article2")
@@ -517,7 +517,7 @@ class BaseDocTypeTestCase(object):
 
         d = ArticleDocument()
         d.update([article1, article2])
-        operations = mock_bulk.call_args[1]["operations"]
+        operations = mock_bulk.call_args[1]["body"].splitlines()
         slugs = [json.loads(operation)["slug"] for operation in operations if "slug" in json.loads(operation)]
         self.assertTrue(article1.slug in slugs)
         self.assertTrue(article2.slug not in slugs)

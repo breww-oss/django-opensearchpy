@@ -11,8 +11,8 @@ if django.VERSION < (4, 0):
 else:
     from django.utils.translation import gettext_lazy as _
 
-from elasticsearch.dsl import Index as DSLIndex
-from elasticsearch.exceptions import NotFoundError
+from opensearchpy import Index as DSLIndex
+from opensearchpy.exceptions import NotFoundError
 from six import StringIO
 
 from django_opensearchpy.test import ESTestCase, is_es_online

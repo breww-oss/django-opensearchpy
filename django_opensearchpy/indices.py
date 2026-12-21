@@ -1,7 +1,7 @@
 # Modified by Breww, 2026.
 from copy import deepcopy
 
-from elasticsearch.dsl import Index as DSLIndex
+from opensearchpy import Index as DSLIndex
 from six import python_2_unicode_compatible
 
 from .apps import DEDConfig

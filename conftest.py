@@ -8,15 +8,19 @@ PROCESSOR_CLASSES = {
     "celery": "django_opensearchpy.signals.CelerySignalProcessor",
 }
 
+# Nothing listens on the discard port, so without --opensearch the suite never reaches a real
+# cluster, such as a development one on localhost:9200.
+NO_SERVER_URL = "http://127.0.0.1:9"
+
 
 def pytest_addoption(parser):
-    group = parser.getgroup("django-elasticsearch-dsl")
+    group = parser.getgroup("django-opensearchpy")
     group.addoption(
-        "--elasticsearch",
+        "--opensearch",
         nargs="?",
-        metavar="localhost:9200",
-        const="localhost:9200",
-        help="Run the integration tests against an Elasticsearch server",
+        metavar="URL",
+        const="http://localhost:9200",
+        help="Run the integration tests against this OpenSearch server (OPENSEARCH_URL takes precedence)",
     )
     group.addoption(
         "--signal-processor",
@@ -24,28 +28,23 @@ def pytest_addoption(parser):
         choices=tuple(PROCESSOR_CLASSES),
         help="Which signal processor to configure",
     )
-    group.addoption("--elasticsearch-username", help="Username for the Elasticsearch user")
-    group.addoption("--elasticsearch-password", help="Password for the Elasticsearch user")
-    group.addoption("--elasticsearch-certs-path", help="Path to CA certificates for Elasticsearch")
+    group.addoption("--opensearch-username", help="Username for the OpenSearch user")
+    group.addoption("--opensearch-password", help="Password for the OpenSearch user")
+    group.addoption("--opensearch-certs-path", help="Path to CA certificates for OpenSearch")
 
 
 def pytest_configure(config):
-    if config.getoption("elasticsearch"):
-        os.environ.setdefault("ELASTICSEARCH_URL", "https://127.0.0.1:9200")
-        os.environ.setdefault("ELASTICSEARCH_USERNAME", config.getoption("elasticsearch_username") or "elastic")
-        os.environ.setdefault("ELASTICSEARCH_PASSWORD", config.getoption("elasticsearch_password") or "changeme")
+    url = NO_SERVER_URL
+    if config.getoption("opensearch"):
+        url = os.environ.get("OPENSEARCH_URL", config.getoption("opensearch"))
 
-    if config.getoption("elasticsearch_certs_path"):
-        os.environ.setdefault("ELASTICSEARCH_CERTS_PATH", config.getoption("elasticsearch_certs_path"))
-
-    connection = {
-        "hosts": os.environ.get("ELASTICSEARCH_URL", "https://127.0.0.1:9200"),
-        "basic_auth": (os.environ.get("ELASTICSEARCH_USERNAME"), os.environ.get("ELASTICSEARCH_PASSWORD")),
-    }
-    if certs_path := os.environ.get("ELASTICSEARCH_CERTS_PATH"):
+    connection = {"hosts": url}
+    username = config.getoption("opensearch_username") or os.environ.get("OPENSEARCH_USERNAME")
+    password = config.getoption("opensearch_password") or os.environ.get("OPENSEARCH_PASSWORD")
+    if username:
+        connection["http_auth"] = (username, password)
+    if certs_path := config.getoption("opensearch_certs_path") or os.environ.get("OPENSEARCH_CERTS_PATH"):
         connection["ca_certs"] = certs_path
-    else:
-        connection["verify_certs"] = False
 
     settings.configure(
         DEBUG=True,

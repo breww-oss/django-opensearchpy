@@ -1,5 +1,5 @@
 # Modified by Breww, 2026.
-from elasticsearch.dsl import analyzer
+from opensearchpy import analyzer
 
 from django_opensearchpy import Document, Index, fields
 from django_opensearchpy.registries import registry

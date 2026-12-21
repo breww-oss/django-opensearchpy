@@ -6,18 +6,18 @@ build-backend = "hatchling.build"
 name = "django-opensearchpy"
 # Written by python-semantic-release; never edited by hand.
 version = "9.1.0"
-description = "Wrapper around elasticsearch-dsl-py for django models"
+description = "Index Django models in OpenSearch, with opensearch-py's DSL. A fork of django-elasticsearch-dsl."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [
     { name = "Breww team", email = "hello@breww.com" },
     { name = "Sabricot" },
 ]
-keywords = ["django", "elasticsearch", "elasticsearch-dsl"]
+keywords = ["django", "opensearch", "opensearch-py", "search", "elasticsearch-dsl"]
 dependencies = [
-    "elasticsearch>=9.0.0,<10.0.0",
+    "opensearch-py>=3.2,<4",
     "six",
 ]
 classifiers = [
@@ -27,14 +27,16 @@ classifiers = [
     "Framework :: Django :: 5.0",
     "Framework :: Django :: 5.1",
     "Framework :: Django :: 5.2",
+    "Framework :: Django :: 6.1",
     "Intended Audience :: Developers",
     "Natural Language :: English",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
 ]
 
 [project.optional-dependencies]

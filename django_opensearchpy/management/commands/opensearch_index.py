@@ -126,10 +126,19 @@ class Command(BaseCommand):
                     "alias to make index name available.".format(index._name)
                 )
 
-    def _populate(self, models, options):
+    @staticmethod
+    def _index_documents(models):
+        """
+        Every document on the indices ``models``' documents use. Rebuilding an index for some of its documents
+        would otherwise leave the others' out of it.
+        """
+        indices = registry.get_indices(models)
+        return {doc for doc in registry.get_documents() if doc._index in indices}
+
+    def _populate(self, models, options, docs=None):
         parallel = options["parallel"]
         to_refresh = {}
-        for doc in registry.get_documents(models):
+        for doc in registry.get_documents(models) if docs is None else docs:
             self.stdout.write(
                 "Indexing {} '{}' objects {}".format(
                     doc().get_queryset().count() if options["count"] else "all",
@@ -148,39 +157,47 @@ class Command(BaseCommand):
     def _refresh_wanted(self, doc, options):
         return options["refresh"] if options["refresh"] is not None else doc.django.auto_refresh
 
-    def _catch_up(self, models, options):
+    def _catch_up(self, docs, options):
         """
-        Live writes went to the old indices while the new ones were populated. Index every row again, now that
-        the alias points at the new indices, and delete the documents of rows that were deleted meanwhile.
+        Live writes went to the old indices while the new ones were populated. Now that the alias points at the
+        new indices, read every row back, a batch at a time, and delete the documents of rows deleted meanwhile.
         """
         docs_by_index = defaultdict(list)
-        for doc in registry.get_documents(models):
+        for doc in docs:
             docs_by_index[doc._index].append(doc)
 
-        for index, docs in docs_by_index.items():
+        for index, index_docs in docs_by_index.items():
             self.stdout.write("Catching up '{}' with writes made during the rebuild".format(index._name))
-            current_ids = set()
-            for doc in docs:
-                doc_instance = doc()
-                rows = self._recording_ids(doc_instance, doc_instance.get_indexing_queryset(), current_ids)
-                doc_instance.update(rows, parallel=options["parallel"], refresh=False)
-
+            # Taken first, so a document a live write adds from here on is never taken for a deleted row's.
             index.refresh()
             hits = scan(self.es_conn, index=index._name, query={"query": {"match_all": {}}}, _source=False)
-            stale = [hit["_id"] for hit in hits if hit["_id"] not in current_ids]
+            before = {hit["_id"] for hit in hits}
+
+            current_ids = set()
+            for doc in index_docs:
+                doc_instance = doc()
+                # Fresh reads, a batch at a time: one long read would write rows back as they were when it
+                # started, over the changes live writes made since.
+                for pks in self._pk_batches(doc_instance):
+                    rows = doc_instance.update_from_database(pks, parallel=options["parallel"], refresh=False)
+                    current_ids.update(str(doc_instance.generate_id(row)) for row in rows)
+
+            stale = before - current_ids
             delete_actions = ({"_op_type": "delete", "_index": index._name, "_id": _id} for _id in stale)
             bulk(self.es_conn, delete_actions, ignore_status=(404,))
             if stale:
                 self.stdout.write("Deleted {} documents of rows deleted during the rebuild".format(len(stale)))
-            if any(self._refresh_wanted(doc, options) for doc in docs):
+            if any(self._refresh_wanted(doc, options) for doc in index_docs):
                 index.refresh()
 
     @staticmethod
-    def _recording_ids(doc_instance, rows, ids):
-        for row in rows:
-            if doc_instance.should_index_object(row):
-                ids.add(str(doc_instance.generate_id(row)))
-            yield row
+    def _pk_batches(doc_instance):
+        queryset = doc_instance.get_queryset().order_by("pk").values_list("pk", flat=True)
+        size = doc_instance.django.queryset_pagination or 2000
+        pks = list(queryset[:size])
+        while pks:
+            yield pks
+            pks = list(queryset.filter(pk__gt=pks[-1])[:size])
 
     def _get_alias_indices(self, alias):
         alias_indices = self.es_conn.indices.get_alias(name=alias)
@@ -291,8 +308,9 @@ class Command(BaseCommand):
                 index._name = new_index
 
         try:
+            docs = self._index_documents(models)
             self._create(models, aliases, options)
-            self._populate(models, options)
+            self._populate(models, options, docs)
 
             if options["use_alias"]:
                 for alias_index_pair in alias_index_pairs:
@@ -300,7 +318,7 @@ class Command(BaseCommand):
                     alias_exists = alias in aliases
                     self._update_alias(alias, alias_index_pair["index"], alias_exists, options)
                 if options["catch_up"]:
-                    self._catch_up(models, options)
+                    self._catch_up(docs, options)
         finally:
             # The registry's indices are shared with the whole process: left renamed, every later write and
             # rebuild in it would target the timestamped index rather than the alias.

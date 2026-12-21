@@ -178,3 +178,37 @@ def test_documents_declaring_the_same_index_name_share_one_index():
     [index] = registry.get_indices()
     assert CarLaunchDocument._index is index
     assert set(index.to_dict()["mappings"]["properties"]) == {"name", "launched"}
+
+
+def car_document(name, index_name="test_shared_cars", **index_attrs):
+    index = type("Index", (), {"name": index_name, **index_attrs})
+    django = type("Django", (), {"model": Car, "fields": ["name"]})
+    return type(name, (DocType,), {"Index": index, "Django": django})
+
+
+def test_a_second_document_on_an_index_keeps_its_settings_aliases_and_analysis(settings):
+    settings.OPENSEARCH_DSL_INDEX_SETTINGS = {"number_of_replicas": 1, "number_of_shards": 2}
+    registry = DocumentRegistry()
+    registry.register_document(car_document("FirstDocument"))
+    registry.register_document(
+        car_document(
+            "SecondDocument",
+            settings={"number_of_replicas": 0, "analysis": {"analyzer": {"names": {"tokenizer": "keyword"}}}},
+            aliases={"cars": {}},
+        )
+    )
+
+    [index] = registry.get_indices()
+    body = index.to_dict()
+    assert body["settings"]["number_of_replicas"] == 0
+    assert body["settings"]["number_of_shards"] == 2
+    assert body["settings"]["analysis"] == {"analyzer": {"names": {"tokenizer": "keyword"}}}
+    assert body["aliases"] == {"cars": {}}
+
+
+def test_documents_setting_one_index_setting_two_ways_are_reported():
+    registry = DocumentRegistry()
+    registry.register_document(car_document("OneShardDocument", settings={"number_of_shards": 1}))
+
+    with pytest.raises(ImproperlyConfigured, match="number_of_shards"):
+        registry.register_document(car_document("TwoShardDocument", settings={"number_of_shards": 2}))

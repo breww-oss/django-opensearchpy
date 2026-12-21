@@ -35,6 +35,13 @@ class CarProxy(Car):
         proxy = True
 
 
+class ElectricCar(Car):
+    range_km = models.IntegerField(default=0)
+
+    class Meta:
+        app_label = "tests"
+
+
 COUNTRIES = {
     "FR": "France",
     "UK": "United Kingdom",

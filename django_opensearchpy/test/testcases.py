@@ -17,9 +17,8 @@ class OpenSearchTestCase:
     _index_suffixe = "_ded_test"
 
     def _indices(self):
-        # Each Index object once: documents usually share theirs with the registry, and a second suffix would
-        # leave the documents writing to an index that was never created.
-        return {*registry.get_indices(), *(doc._index for doc in registry.get_documents())}
+        # The registry keeps one Index object per name, which every document on that index uses.
+        return registry.get_indices()
 
     def setUp(self):
         for index in self._indices():

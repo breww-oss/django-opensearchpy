@@ -55,9 +55,40 @@ def test_post_index_receivers_get_the_actions_that_were_sent():
 
     post_index.connect(receiver, sender=CarNameDocument)
     try:
-        with patch("django_opensearchpy.documents.bulk", side_effect=lambda client, actions, **kwargs: list(actions)):
+        with patch(
+            "django_opensearchpy.documents.bulk", side_effect=lambda client, actions, **kwargs: (len(actions), [])
+        ):
             CarNameDocument().update(Car(pk=51, name="Type 57"))
     finally:
         post_index.disconnect(receiver, sender=CarNameDocument)
 
     assert [action["_id"] for action in received] == [51]
+
+
+def test_post_index_receivers_get_the_actions_a_batch_at_a_time():
+    class PagedCarDocument(DocType):
+        class Index:
+            name = "test_paged_cars"
+
+        class Django:
+            fields = ["name"]
+            model = Car
+            queryset_pagination = 2
+
+    DocumentRegistry().register_document(PagedCarDocument)
+    received = []
+
+    def receiver(actions, **kwargs):
+        received.append([action["_id"] for action in actions])
+
+    post_index.connect(receiver, sender=PagedCarDocument)
+    try:
+        with patch(
+            "django_opensearchpy.documents.bulk", side_effect=lambda client, actions, **kwargs: (len(actions), [])
+        ):
+            response = PagedCarDocument().update([Car(pk=pk, name="Type 57") for pk in (1, 2, 3)])
+    finally:
+        post_index.disconnect(receiver, sender=PagedCarDocument)
+
+    assert received == [[1, 2], [3]]
+    assert response == (3, [])

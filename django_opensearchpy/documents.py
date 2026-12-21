@@ -86,9 +86,9 @@ class DocType(DSLDocument):
 
     @classmethod
     def search(cls, using=None, index=None):
-        return Search(
-            using=cls._get_using(using), index=cls._default_index(index), doc_type=[cls], model=cls.django.model
-        )
+        # A document that was never registered has no model, and its hits stay plain documents.
+        model = cls.django.model if hasattr(cls, "django") else None
+        return Search(using=cls._get_using(using), index=cls._default_index(index), doc_type=[cls], model=model)
 
     def get_queryset(self):
         """

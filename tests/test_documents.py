@@ -529,3 +529,11 @@ class RealTimeDocTypeTestCase(BaseDocTypeTestCase, TestCase):
 
 class CeleryDocTypeTestCase(BaseDocTypeTestCase, TestCase):
     TARGET_PROCESSOR = "django_opensearchpy.signals.CelerySignalProcessor"
+
+
+def test_a_document_without_a_django_model_can_search():
+    class LogDocument(DocType):
+        class Index:
+            name = "test_logs"
+
+    assert LogDocument.search().to_dict() == {}

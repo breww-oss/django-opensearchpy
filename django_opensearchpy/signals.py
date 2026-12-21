@@ -10,8 +10,8 @@ from __future__ import absolute_import
 from importlib import import_module
 
 from django.apps import apps
-from django.core.exceptions import ObjectDoesNotExist
-from django.db import models, transaction
+from django.core.exceptions import ImproperlyConfigured, ObjectDoesNotExist
+from django.db import models, router, transaction
 from django.dispatch import Signal
 
 from .apps import DEDConfig
@@ -167,6 +167,49 @@ else:
         def dispatch(self, task, *args):
             task.apply_async(args=args, **self.get_task_options(task))
 
+        def queue_bulk_reindex(self, model, pks, chunk_size=None):
+            """
+            Reindex the rows of ``model`` with these primary keys once the transaction commits, in bulk tasks
+            of at most ``chunk_size`` keys (OPENSEARCH_DSL_BULK_REINDEX_CHUNK_SIZE by default).
+            """
+            pks = list(pks)
+            if not pks:
+                return
+            chunk_size = chunk_size or DEDConfig.bulk_reindex_chunk_size()
+            app_label = model._meta.app_label
+            model_name = model.__name__
+
+            def dispatch_on_commit():
+                for start in range(0, len(pks), chunk_size):
+                    self.dispatch(
+                        self.bulk_registry_update_task, pks[start : start + chunk_size], app_label, model_name
+                    )
+
+            transaction.on_commit(dispatch_on_commit, using=router.db_for_write(model))
+
+        def queue_related_reindex(self, instance):
+            """
+            Queue a bulk reindex of the documents that list ``instance``'s model in their related_models.
+            """
+            if not DEDConfig.autosync_enabled():
+                return
+
+            for doc in registry.get_related_documents(instance):
+                try:
+                    related = doc().get_instances_from_related(instance)
+                except ObjectDoesNotExist:
+                    continue
+
+                if related is None:
+                    continue
+                if isinstance(related, models.Model):
+                    pks = [related.pk]
+                elif isinstance(related, models.QuerySet):
+                    pks = related.values_list("pk", flat=True)
+                else:
+                    pks = [obj.pk for obj in related]
+                self.queue_bulk_reindex(doc.django.model, dict.fromkeys(pks))
+
         def handle_pre_delete(self, sender, instance, **kwargs):
             """Handle removing of instance object from related models instance.
             We need to do this before the real delete otherwise the relation
@@ -263,6 +306,49 @@ else:
             try:
                 model = apps.get_model(app_label, model_name)
             except LookupError:
-                pass
-            else:
-                registry.update_related(model.objects.get(pk=pk))
+                return
+
+            try:
+                instance = model._default_manager.get(pk=pk)
+            except model.DoesNotExist:
+                return
+            # Not registry.update_related(), which prepares every related row in this one task, unchunked.
+            active_processor().queue_related_reindex(instance)
+
+        @shared_task()
+        def bulk_registry_update_task(pks, app_label, model_name):
+            """Reindex the rows of a model with these primary keys, one bulk request per document."""
+            if not DEDConfig.autosync_enabled():
+                return
+
+            try:
+                model = apps.get_model(app_label, model_name)
+            except LookupError:
+                return
+
+            for doc in registry.get_documents(models=[model]):
+                if doc.django.ignore_signals:
+                    continue
+                doc_instance = doc()
+                # The document's own queryset decides which rows belong in the index.
+                queryset = doc_instance.get_queryset().filter(pk__in=pks)
+                if doc.django.select_related:
+                    queryset = queryset.select_related(*doc.django.select_related)
+                doc_instance.update(queryset, parallel=DEDConfig.parallel_enabled())
+
+    def active_processor():
+        """The CelerySignalProcessor OPENSEARCH_DSL_SIGNAL_PROCESSOR names."""
+        processor = apps.get_app_config(DEDConfig.name).signal_processor
+        if not isinstance(processor, CelerySignalProcessor):
+            raise ImproperlyConfigured(
+                "Queueing a reindex needs OPENSEARCH_DSL_SIGNAL_PROCESSOR to be "
+                "django_opensearchpy.signals.CelerySignalProcessor or a subclass of it."
+            )
+        return processor
+
+    def queue_bulk_reindex(model, pks, *, chunk_size=None):
+        """
+        Reindex the rows of ``model`` with these primary keys through Celery, once the transaction commits.
+        Call it after writes that send no post_save, such as QuerySet.update() and bulk_update().
+        """
+        active_processor().queue_bulk_reindex(model, pks, chunk_size=chunk_size)

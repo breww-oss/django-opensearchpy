@@ -55,6 +55,7 @@ OPENSEARCH_DSL_PARALLEL
 Default: ``False``
 
 Run indexing (populate and rebuild) in parallel using opensearch-py's parallel_bulk() method.
+``CelerySignalProcessor``'s bulk reindex task uses it too.
 Note that some databases (e.g. sqlite) do not play well with this option.
 
 OPENSEARCH_DSL_CELERY_QUEUE
@@ -65,3 +66,20 @@ Default: ``None``
 The Celery queue ``CelerySignalProcessor`` sends its tasks to, for example ``"search"``.
 With the default, Celery's own routing decides. To send other ``apply_async()`` options,
 such as a priority, subclass the processor and override ``get_task_options(task)``.
+
+OPENSEARCH_DSL_BULK_REINDEX_CHUNK_SIZE
+======================================
+
+Default: ``1000``
+
+How many primary keys each of ``CelerySignalProcessor``'s bulk reindex tasks takes.
+Writes that send no ``post_save``, such as ``QuerySet.update()`` and ``bulk_update()``,
+can reindex what they changed with:
+
+.. code-block:: python
+
+    from django_opensearchpy.signals import queue_bulk_reindex
+
+    queue_bulk_reindex(Car, pks)  # or queue_bulk_reindex(Car, pks, chunk_size=200)
+
+The tasks are sent once the transaction commits. Related documents reindex the same way.

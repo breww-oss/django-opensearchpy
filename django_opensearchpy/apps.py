@@ -39,3 +39,12 @@ class DEDConfig(AppConfig):
     def celery_queue(cls):
         """The Celery queue the Celery signal processor's tasks go to, or None for Celery's default routing."""
         return getattr(settings, "OPENSEARCH_DSL_CELERY_QUEUE", None)
+
+    @classmethod
+    def parallel_enabled(cls):
+        return getattr(settings, "OPENSEARCH_DSL_PARALLEL", False)
+
+    @classmethod
+    def bulk_reindex_chunk_size(cls):
+        """How many primary keys each bulk reindex task takes, so one task never loads an unbounded queryset."""
+        return getattr(settings, "OPENSEARCH_DSL_BULK_REINDEX_CHUNK_SIZE", 1000)

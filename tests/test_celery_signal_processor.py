@@ -1,11 +1,12 @@
 from datetime import date
 
 import pytest
-from mock import patch
+from django.apps import apps
+from mock import call, patch
 
 from django_opensearchpy import Document
 from django_opensearchpy.registries import DocumentRegistry
-from django_opensearchpy.signals import CelerySignalProcessor
+from django_opensearchpy.signals import CelerySignalProcessor, queue_bulk_reindex
 
 from .models import Car, Manufacturer
 
@@ -14,6 +15,12 @@ from .models import Car, Manufacturer
 def processor():
     # Bypasses __init__, which would connect a second set of handlers to Django's global signals.
     return CelerySignalProcessor.__new__(CelerySignalProcessor)
+
+
+@pytest.fixture
+def active_processor(processor):
+    with patch.object(apps.get_app_config("django_opensearchpy"), "signal_processor", processor):
+        yield processor
 
 
 @pytest.fixture
@@ -126,3 +133,75 @@ def test_update_task_skips_a_row_deleted_before_it_ran():
         CelerySignalProcessor.registry_update_task(404, "tests", "Car")
 
     update.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_bulk_reindex_queues_every_pk_once_in_chunks_after_commit(active_processor, django_capture_on_commit_callbacks):
+    with (
+        patch.object(CelerySignalProcessor, "bulk_registry_update_task") as bulk_task,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        queue_bulk_reindex(Car, [1, 2, 3, 4, 5], chunk_size=2)
+        bulk_task.apply_async.assert_not_called()
+
+    assert bulk_task.apply_async.call_args_list == [
+        call(args=([1, 2], "tests", "Car")),
+        call(args=([3, 4], "tests", "Car")),
+        call(args=([5], "tests", "Car")),
+    ]
+
+
+@pytest.mark.django_db
+def test_bulk_task_indexes_the_rows_with_their_selected_relations():
+    manufacturer, *_ = Manufacturer.objects.bulk_create(
+        [Manufacturer(name="Peugeot", country_code="FR", created=date(1810, 1, 1))]
+    )
+    cars = Car.objects.bulk_create(
+        [Car(name=name, launched=date(2010, 1, 1), manufacturer=manufacturer) for name in ("208", "308", "508")]
+    )
+
+    with (
+        patch("django_opensearchpy.signals.registry", select_related_registry),
+        patch.object(CarWithManufacturerDocument, "update") as update,
+    ):
+        CelerySignalProcessor.bulk_registry_update_task([cars[0].pk, cars[2].pk], "tests", "Car")
+
+    [queryset] = update.call_args[0]
+    assert sorted(car.pk for car in queryset) == [cars[0].pk, cars[2].pk]
+    assert all("manufacturer" in car._state.fields_cache for car in queryset)
+
+
+class ManufacturerCarsDocument(Document):
+    class Index:
+        name = "test_manufacturer_cars"
+
+    class Django:
+        model = Car
+        fields = ["launched"]
+        related_models = [Manufacturer]
+
+    def get_instances_from_related(self, related_instance):
+        return related_instance.car_set.order_by("pk")
+
+
+related_registry = DocumentRegistry()
+related_registry.register_document(ManufacturerCarsDocument)
+
+
+@pytest.mark.django_db
+def test_related_update_reindexes_through_the_bulk_task(active_processor, django_capture_on_commit_callbacks):
+    manufacturer, *_ = Manufacturer.objects.bulk_create(
+        [Manufacturer(name="Peugeot", country_code="FR", created=date(1810, 1, 1))]
+    )
+    cars = Car.objects.bulk_create(
+        [Car(name=name, launched=date(2010, 1, 1), manufacturer=manufacturer) for name in ("208", "308")]
+    )
+
+    with (
+        patch("django_opensearchpy.signals.registry", related_registry),
+        patch.object(CelerySignalProcessor, "bulk_registry_update_task") as bulk_task,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        CelerySignalProcessor.registry_update_related_task(manufacturer.pk, "tests", "Manufacturer")
+
+    bulk_task.apply_async.assert_called_once_with(args=([car.pk for car in cars], "tests", "Car"))

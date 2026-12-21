@@ -9,7 +9,7 @@ Install and configure
 
 Install django-opensearchpy::
 
-    pip install django-opensearch-py's DSL
+    pip install django-opensearchpy
 
 
 Then add ``django_opensearchpy`` to the INSTALLED_APPS
@@ -27,7 +27,7 @@ For example:
         }
     }
 
-``OPENSEARCH_DSL`` is then passed to ``opensearch-py's ``connections.configure```` (see here_).
+``OPENSEARCH_DSL`` is then passed to opensearch-py's ``connections.configure`` (see here_).
 
 .. _here: https://opensearch-project.github.io/opensearch-py/
 
@@ -143,13 +143,13 @@ To get an opensearch-py's DSL Search_ instance, use:
             "Car name : {}, description {}".format(hit.name, hit.description)
         )
 
-The previous example returns a result specific to opensearch_dsl_,
-but it is also possible to convert the elastisearch result into a real django queryset,
+The previous example returns a result specific to opensearch-py_,
+but it is also possible to convert the OpenSearch result into a real django queryset,
 just be aware that this costs a sql request to retrieve the model instances
-with the ids returned by the elastisearch query.
+with the ids returned by the OpenSearch query.
 
 .. _Search: https://opensearch-project.github.io/opensearch-py/
-.. _opensearch_dsl: https://opensearch-project.github.io/opensearch-py/
+.. _opensearch-py: https://opensearch-project.github.io/opensearch-py/
 
 .. code-block:: python
 

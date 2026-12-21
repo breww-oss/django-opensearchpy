@@ -110,7 +110,8 @@ None of these were fixed during adoption.
 | `9497122` | ci: publish to pypi via trusted publishing | No - our release process. |
 | `d615b2a` | ci: open an issue when upstream moves ahead | No - fork maintenance. |
 | `e11ec8e` | ci: keep dependencies current with renovate | No - fork maintenance. |
-| this commit | docs: record our modifications in NOTICE | No - Apache-2.0 obligations for our modifications. |
+| `36ce56b` | docs: record our modifications in NOTICE | No - Apache-2.0 obligations for our modifications. |
+| this commit | docs: repair links to files the adoption removed | No - fixes our own adoption changes. |
 
 ## Sync history
 

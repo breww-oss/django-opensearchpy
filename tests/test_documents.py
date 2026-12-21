@@ -1,16 +1,11 @@
 # Modified by Breww, 2026.
 import json
 from unittest import SkipTest, TestCase
+from unittest.mock import Mock, patch
 
-import django
+import pytest
 from django.db import models
-
-if django.VERSION < (4, 0):
-    from django.utils.translation import ugettext_lazy as _
-else:
-    from django.utils.translation import gettext_lazy as _
-
-from mock import Mock, patch
+from django.utils.translation import gettext_lazy as _
 from opensearchpy import GeoPoint, InnerDoc
 
 from django_opensearchpy import fields
@@ -19,10 +14,10 @@ from django_opensearchpy.exceptions import (
     ModelFieldNotMappedError,
     RedeclaredFieldError,
 )
-from django_opensearchpy.registries import registry
-from tests import ES_MAJOR_VERSION
+from django_opensearchpy.registries import DocumentRegistry, registry
 
 from .models import Article
+from .models import Car as IndexedCar
 
 
 class Car(models.Model):
@@ -66,7 +61,7 @@ class CarDocument(DocType):
         doc_type = "car_document"
 
 
-class BaseDocTypeTestCase(object):
+class BaseDocTypeTestCase:
     TARGET_PROCESSOR = None
 
     @classmethod
@@ -150,7 +145,7 @@ class BaseDocTypeTestCase(object):
             doc.to_field("manufacturer", Car._meta.get_field("manufacturer"))
 
     def test_mapping(self):
-        text_type = "string" if ES_MAJOR_VERSION == 2 else "text"
+        text_type = "text"
 
         self.assertEqual(
             CarDocument._doc_type.mapping.to_dict(),
@@ -292,6 +287,8 @@ class BaseDocTypeTestCase(object):
 
     def test_model_instance_update_no_refresh(self):
         doc = CarDocument()
+        # CarDocument.django is shared by every test, so put the original back.
+        self.addCleanup(setattr, doc.django, "auto_refresh", doc.django.auto_refresh)
         doc.django.auto_refresh = False
         car = Car()
         with patch("django_opensearchpy.documents.bulk") as mock:
@@ -300,6 +297,8 @@ class BaseDocTypeTestCase(object):
 
     def test_model_instance_update_refresh_true(self):
         doc = CarDocument()
+        # CarDocument.django is shared by every test, so put the original back.
+        self.addCleanup(setattr, doc.django, "auto_refresh", doc.django.auto_refresh)
         doc.django.auto_refresh = False
         car = Car()
         with patch("django_opensearchpy.documents.bulk") as mock:
@@ -308,6 +307,8 @@ class BaseDocTypeTestCase(object):
 
     def test_model_instance_update_refresh_wait_for(self):
         doc = CarDocument()
+        # CarDocument.django is shared by every test, so put the original back.
+        self.addCleanup(setattr, doc.django, "auto_refresh", doc.django.auto_refresh)
         doc.django.auto_refresh = False
         car = Car()
         with patch("django_opensearchpy.documents.bulk") as mock:
@@ -316,6 +317,8 @@ class BaseDocTypeTestCase(object):
 
     def test_model_instance_update_auto_refresh_wait_for(self):
         doc = CarDocument()
+        # CarDocument.django is shared by every test, so put the original back.
+        self.addCleanup(setattr, doc.django, "auto_refresh", doc.django.auto_refresh)
         doc.django.auto_refresh = "wait_for"
         car = Car()
         with patch("django_opensearchpy.documents.bulk") as mock:
@@ -324,6 +327,8 @@ class BaseDocTypeTestCase(object):
 
     def test_model_instance_update_refresh_overrides_auto_refresh(self):
         doc = CarDocument()
+        # CarDocument.django is shared by every test, so put the original back.
+        self.addCleanup(setattr, doc.django, "auto_refresh", doc.django.auto_refresh)
         doc.django.auto_refresh = True
         car = Car()
         with patch("django_opensearchpy.documents.bulk") as mock:
@@ -537,3 +542,21 @@ def test_a_document_without_a_django_model_can_search():
             name = "test_logs"
 
     assert LogDocument.search().to_dict() == {}
+
+
+@pytest.mark.django_db
+def test_the_indexing_queryset_can_prefetch():
+    class CarCategoriesDocument(DocType):
+        class Index:
+            name = "test_car_categories"
+
+        class Django:
+            model = IndexedCar
+            fields = ["name"]
+
+        def get_queryset(self):
+            return super().get_queryset().prefetch_related("categories")
+
+    DocumentRegistry().register_document(CarCategoriesDocument)
+
+    assert list(CarCategoriesDocument().get_indexing_queryset()) == []

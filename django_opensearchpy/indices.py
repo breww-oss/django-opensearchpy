@@ -2,13 +2,11 @@
 from copy import deepcopy
 
 from opensearchpy import Index as DSLIndex
-from six import python_2_unicode_compatible
 
 from .apps import DEDConfig
 from .registries import registry
 
 
-@python_2_unicode_compatible
 class Index(DSLIndex):
     def __init__(self, *args, **kwargs):
         super(Index, self).__init__(*args, **kwargs)

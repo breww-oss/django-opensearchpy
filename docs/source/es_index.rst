@@ -79,7 +79,8 @@ Signals
         A ``django_opensearchpy.documents.DocType`` subclass instance.
 
     ``actions``
-        A generator containing document data that were sent to OpenSearch for indexing.
+        The document data that were sent to OpenSearch for indexing. A large update sends the signal once per batch
+        of ``Django.queryset_pagination`` (500 by default) actions, each with its own ``response``.
 
     ``response``
         The response from ``bulk()`` function of ``opensearch-py``,

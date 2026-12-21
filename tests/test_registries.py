@@ -1,13 +1,17 @@
 # Modified by Breww, 2026.
 from unittest import TestCase
+from unittest.mock import Mock
 
-from django.conf import settings
-from mock import Mock
+import pytest
+from django.core.exceptions import ImproperlyConfigured
+from django.test import override_settings
 
 from django_opensearchpy import Index
+from django_opensearchpy.documents import DocType
 from django_opensearchpy.registries import DocumentRegistry
 
 from .fixtures import WithFixturesMixin
+from .models import Car
 
 
 class DocumentRegistryTestCase(WithFixturesMixin, TestCase):
@@ -118,10 +122,93 @@ class DocumentRegistryTestCase(WithFixturesMixin, TestCase):
         self.doc_a2.update.assert_called_once_with(instance, action="delete")
 
     def test_autosync(self):
-        settings.OPENSEARCH_DSL_AUTOSYNC = False
-
         instance = self.ModelA()
-        self.registry.update(instance)
+        with override_settings(OPENSEARCH_DSL_AUTOSYNC=False):
+            self.registry.update(instance)
         self.assertFalse(self.doc_a1.update.called)
 
-        settings.OPENSEARCH_DSL_AUTOSYNC = True
+
+def test_a_document_without_a_django_class_is_reported_clearly():
+    class NoDjangoDocument(DocType):
+        class Index:
+            name = "test_no_django"
+
+    with pytest.raises(ImproperlyConfigured, match="You must declare the Django class"):
+        DocumentRegistry().register_document(NoDjangoDocument)
+
+
+def test_a_documents_own_index_settings_win_over_the_global_ones(settings):
+    settings.OPENSEARCH_DSL_INDEX_SETTINGS = {"number_of_replicas": 1, "number_of_shards": 2}
+
+    class ReplicaFreeDocument(DocType):
+        class Index:
+            name = "test_replica_free"
+            settings = {"number_of_replicas": 0}
+
+        class Django:
+            model = Car
+            fields = ["name"]
+
+    DocumentRegistry().register_document(ReplicaFreeDocument)
+
+    assert ReplicaFreeDocument._index._settings == {"number_of_replicas": 0, "number_of_shards": 2}
+
+
+def test_documents_declaring_the_same_index_name_share_one_index():
+    class CarNameDocument(DocType):
+        class Index:
+            name = "test_shared_cars"
+
+        class Django:
+            model = Car
+            fields = ["name"]
+
+    class CarLaunchDocument(DocType):
+        class Index:
+            name = "test_shared_cars"
+
+        class Django:
+            model = Car
+            fields = ["launched"]
+
+    registry = DocumentRegistry()
+    registry.register_document(CarNameDocument)
+    registry.register_document(CarLaunchDocument)
+
+    [index] = registry.get_indices()
+    assert CarLaunchDocument._index is index
+    assert set(index.to_dict()["mappings"]["properties"]) == {"name", "launched"}
+
+
+def car_document(name, index_name="test_shared_cars", **index_attrs):
+    index = type("Index", (), {"name": index_name, **index_attrs})
+    django = type("Django", (), {"model": Car, "fields": ["name"]})
+    return type(name, (DocType,), {"Index": index, "Django": django})
+
+
+def test_a_second_document_on_an_index_keeps_its_settings_aliases_and_analysis(settings):
+    settings.OPENSEARCH_DSL_INDEX_SETTINGS = {"number_of_replicas": 1, "number_of_shards": 2}
+    registry = DocumentRegistry()
+    registry.register_document(car_document("FirstDocument"))
+    registry.register_document(
+        car_document(
+            "SecondDocument",
+            settings={"number_of_replicas": 0, "analysis": {"analyzer": {"names": {"tokenizer": "keyword"}}}},
+            aliases={"cars": {}},
+        )
+    )
+
+    [index] = registry.get_indices()
+    body = index.to_dict()
+    assert body["settings"]["number_of_replicas"] == 0
+    assert body["settings"]["number_of_shards"] == 2
+    assert body["settings"]["analysis"] == {"analyzer": {"names": {"tokenizer": "keyword"}}}
+    assert body["aliases"] == {"cars": {}}
+
+
+def test_documents_setting_one_index_setting_two_ways_are_reported():
+    registry = DocumentRegistry()
+    registry.register_document(car_document("OneShardDocument", settings={"number_of_shards": 1}))
+
+    with pytest.raises(ImproperlyConfigured, match="number_of_shards"):
+        registry.register_document(car_document("TwoShardDocument", settings={"number_of_shards": 2}))

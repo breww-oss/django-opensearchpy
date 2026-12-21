@@ -29,14 +29,24 @@ class Search(DSLSearch):
             s = self.source(excludes=["*"])
             s = s.execute()
 
-        pks = [result.meta.id for result in s]
-        queryset = queryset.filter(pk__in=pks)
+        ids = [result.meta.id for result in s]
+        field = self._id_field()
+        queryset = queryset.filter(**{field + "__in": ids})
 
         if keep_search_order:
-            preserved_order = Case(*[When(pk=pk, then=pos) for pos, pk in enumerate(pks)], output_field=IntegerField())
+            preserved_order = Case(
+                *[When(**{field: _id}, then=pos) for pos, _id in enumerate(ids)], output_field=IntegerField()
+            )
             queryset = queryset.order_by(preserved_order)
 
         return queryset
+
+    def _id_field(self):
+        """The model field the hits' ids come from, as the searched document declares with get_id_field()."""
+        for doc in self._doc_type:
+            if hasattr(doc, "get_id_field"):
+                return doc.get_id_field()
+        return "pk"
 
     def _get_queryset(self):
         """

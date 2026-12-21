@@ -7,34 +7,37 @@ from opensearchpy.connection.connections import connections
 from ..registries import registry
 
 
-def is_es_online(connection_alias="default"):
+def is_opensearch_online(connection_alias="default"):
     with captured_stderr():
-        es = connections.get_connection(connection_alias)
-        return es.ping()
+        client = connections.get_connection(connection_alias)
+        return client.ping()
 
 
-class ESTestCase(object):
+class OpenSearchTestCase:
     _index_suffixe = "_ded_test"
 
-    def setUp(self):
-        for doc in registry.get_documents():
-            doc._index._name += self._index_suffixe
+    def _indices(self):
+        # The registry keeps one Index object per name, which every document on that index uses.
+        return registry.get_indices()
 
-        for index in registry.get_indices():
+    def setUp(self):
+        for index in self._indices():
             index._name += self._index_suffixe
             index.delete(ignore=[404, 400])
             index.create()
 
-        super(ESTestCase, self).setUp()
+        super().setUp()
 
     def tearDown(self):
         pattern = re.compile(self._index_suffixe + "$")
 
-        for index in registry.get_indices():
+        for index in self._indices():
             index.delete(ignore=[404, 400])
             index._name = pattern.sub("", index._name)
 
-        for doc in registry.get_documents():
-            doc._index._name = pattern.sub("", doc._index._name)
+        super().tearDown()
 
-        super(ESTestCase, self).tearDown()
+
+# The names before the OpenSearch port, kept for test suites that use them.
+is_es_online = is_opensearch_online
+ESTestCase = OpenSearchTestCase

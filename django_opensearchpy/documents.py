@@ -1,15 +1,12 @@
 # Modified by Breww, 2026.
-from __future__ import unicode_literals
-
 from collections import deque
 from fnmatch import fnmatch
 from functools import partial
+from itertools import islice
 
-from django import VERSION as DJANGO_VERSION
-from django.db import models
+from django.db import models, router
 from opensearchpy import Document as DSLDocument
 from opensearchpy.helpers import bulk, parallel_bulk
-from six import iteritems
 
 from .exceptions import ModelFieldNotMappedError
 from .fields import (
@@ -43,7 +40,7 @@ model_field_class_to_field_class = {
     models.FloatField: DoubleField,
     models.ImageField: FileField,
     models.IntegerField: IntegerField,
-    models.NullBooleanField: BooleanField,
+    models.PositiveBigIntegerField: LongField,
     models.PositiveIntegerField: IntegerField,
     models.PositiveSmallIntegerField: ShortField,
     models.SlugField: KeywordField,
@@ -53,9 +50,6 @@ model_field_class_to_field_class = {
     models.URLField: TextField,
     models.UUIDField: KeywordField,
 }
-
-if DJANGO_VERSION >= (3.1,):
-    model_field_class_to_field_class[models.PositiveBigIntegerField] = LongField
 
 
 class DocType(DSLDocument):
@@ -100,11 +94,8 @@ class DocType(DSLDocument):
         """
         Build queryset (iterator) for use by indexing.
         """
-        qs = self.get_queryset()
-        kwargs = {}
-        if DJANGO_VERSION >= (2,) and self.django.queryset_pagination:
-            kwargs = {"chunk_size": self.django.queryset_pagination}
-        return qs.iterator(**kwargs)
+        # Always sized: since Django 5.0, iterator() refuses a prefetch_related() queryset without a chunk_size.
+        return self.get_queryset().iterator(chunk_size=self.django.queryset_pagination or 2000)
 
     def init_prepare(self):
         """
@@ -114,7 +105,7 @@ class DocType(DSLDocument):
         """
         index_fields = getattr(self, "_fields", {})
         fields = []
-        for name, field in iteritems(index_fields):
+        for name, field in index_fields.items():
             if not isinstance(field, DEDField):
                 continue
 
@@ -167,10 +158,27 @@ class DocType(DSLDocument):
             raise ModelFieldNotMappedError("Cannot convert model field {} to an OpenSearch field!".format(field_name))
 
     def bulk(self, actions, **kwargs):
-        response = bulk(client=self._get_connection(), actions=actions, **kwargs)
-        # send post index signal
-        post_index.send(sender=self.__class__, instance=self, actions=actions, response=response)
-        return response
+        if not post_index.has_listeners(self.__class__):
+            response = bulk(client=self._get_connection(), actions=actions, **kwargs)
+            post_index.send(sender=self.__class__, instance=self, actions=actions, response=response)
+            return response
+
+        # bulk() consumes a generator, which would leave the receivers nothing to read. Sent in batches, so the
+        # receivers get each batch's actions without a whole table's being held at once.
+        size = self.django.queryset_pagination or kwargs.get("chunk_size", 500)
+        actions = iter(actions)
+        success, errors = 0, 0 if kwargs.get("stats_only") else []
+        # The first batch is sent even when empty, so the receivers hear of every update as they always have.
+        batch = list(islice(actions, size))
+        while True:
+            response = bulk(client=self._get_connection(), actions=batch, **kwargs)
+            post_index.send(sender=self.__class__, instance=self, actions=batch, response=response)
+            success += response[0]
+            errors += response[1]
+            batch = list(islice(actions, size))
+            if not batch:
+                break
+        return success, errors
 
     def parallel_bulk(self, actions, **kwargs):
         if self.django.queryset_pagination and "chunk_size" not in kwargs:
@@ -191,6 +199,14 @@ class DocType(DSLDocument):
         to change this default behavior.
         """
         return object_instance.pk
+
+    @classmethod
+    def get_id_field(cls):
+        """
+        The model field that holds what generate_id() returns, so search hits can be matched back to their rows
+        (Search.to_queryset()). Override it alongside generate_id().
+        """
+        return "pk"
 
     def _prepare_action(self, object_instance, action):
         return {
@@ -225,6 +241,42 @@ class DocType(DSLDocument):
         should determine whether the object should be indexed.
         """
         return True
+
+    def update_from_database(self, pks, using=None, **kwargs):
+        """
+        Bring the documents of the rows with these primary keys in line with the database ``using`` (by default
+        the one the router writes the model to, so a read replica's lag can't be indexed): index the rows
+        get_queryset() returns and should_index_object() accepts, and delete the documents of the rest.
+        A row that no longer exists is left to the delete signal, which knows its document's id.
+        Returns the rows it indexed.
+        """
+        pks = list(pks)
+        model = self.django.model
+        using = using or router.db_for_write(model)
+        rows = model._base_manager.db_manager(using)
+        queryset = self.get_queryset().using(using).filter(pk__in=pks)
+        if self.django.select_related:
+            queryset = queryset.select_related(*self.django.select_related)
+
+        indexed, excluded = [], []
+        for obj in queryset:
+            (indexed if self.should_index_object(obj) else excluded).append(obj)
+        found = [obj.pk for obj in indexed + excluded]
+        excluded.extend(rows.filter(pk__in=pks).exclude(pk__in=found))
+
+        if indexed:
+            self.update(indexed, **kwargs)
+            # A row deleted between the read and the write would otherwise come back for good: its delete may have
+            # already run.
+            remaining = set(rows.filter(pk__in=[obj.pk for obj in indexed]).values_list("pk", flat=True))
+            deleted = [obj for obj in indexed if obj.pk not in remaining]
+            if deleted:
+                indexed = [obj for obj in indexed if obj.pk in remaining]
+                excluded.extend(deleted)
+        if excluded:
+            # A row that was never indexed has no document to delete.
+            self.update(excluded, action="delete", ignore_status=(404,), **kwargs)
+        return indexed
 
     def update(self, thing, refresh=None, action="index", parallel=False, **kwargs):
         """

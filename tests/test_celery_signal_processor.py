@@ -1,13 +1,13 @@
 from datetime import date
+from unittest.mock import call, patch
 
 import pytest
 from django.apps import apps
-from mock import call, patch
 
 from django_opensearchpy import Document
 from django_opensearchpy.registries import DocumentRegistry
 from django_opensearchpy.signals import CelerySignalProcessor, queue_bulk_reindex
-from django_opensearchpy.test import is_es_online
+from django_opensearchpy.test import is_opensearch_online
 
 from .models import Car, Manufacturer
 
@@ -118,18 +118,19 @@ def test_update_task_loads_the_relations_the_document_selects():
 
     with (
         patch("django_opensearchpy.signals.registry", select_related_registry),
-        patch.object(select_related_registry, "update") as update,
+        patch.object(CarWithManufacturerDocument, "update") as update,
     ):
         CelerySignalProcessor.registry_update_task(car.pk, "tests", "Car")
 
-    assert "manufacturer" in update.call_args[0][0]._state.fields_cache
+    [[indexed]] = update.call_args[0]
+    assert "manufacturer" in indexed._state.fields_cache
 
 
 @pytest.mark.django_db
 def test_update_task_skips_a_row_deleted_before_it_ran():
     with (
         patch("django_opensearchpy.signals.registry", select_related_registry),
-        patch.object(select_related_registry, "update") as update,
+        patch.object(CarWithManufacturerDocument, "update") as update,
     ):
         CelerySignalProcessor.registry_update_task(404, "tests", "Car")
 
@@ -146,9 +147,9 @@ def test_bulk_reindex_queues_every_pk_once_in_chunks_after_commit(active_process
         bulk_task.apply_async.assert_not_called()
 
     assert bulk_task.apply_async.call_args_list == [
-        call(args=([1, 2], "tests", "Car")),
-        call(args=([3, 4], "tests", "Car")),
-        call(args=([5], "tests", "Car")),
+        call(args=([1, 2], "tests", "Car"), kwargs={"related": True}),
+        call(args=([3, 4], "tests", "Car"), kwargs={"related": True}),
+        call(args=([5], "tests", "Car"), kwargs={"related": True}),
     ]
 
 
@@ -205,6 +206,32 @@ def test_related_update_reindexes_through_the_bulk_task(active_processor, django
     ):
         CelerySignalProcessor.registry_update_related_task(manufacturer.pk, "tests", "Manufacturer")
 
+    bulk_task.apply_async.assert_called_once_with(args=([car.pk for car in cars], "tests", "Car"))
+
+
+@pytest.mark.django_db
+def test_a_bulk_reindex_also_queues_the_documents_that_embed_the_rows(
+    active_processor, django_capture_on_commit_callbacks
+):
+    peugeot, renault = Manufacturer.objects.bulk_create(
+        [Manufacturer(name=name, country_code="FR", created=date(1810, 1, 1)) for name in ("Peugeot", "Renault")]
+    )
+    cars = Car.objects.bulk_create(
+        [
+            Car(name=name, launched=date(2010, 1, 1), manufacturer=manufacturer)
+            for name, manufacturer in (("208", peugeot), ("Clio", renault))
+        ]
+    )
+    bulk_reindex = CelerySignalProcessor.bulk_registry_update_task
+
+    with (
+        patch("django_opensearchpy.signals.registry", related_registry),
+        patch.object(CelerySignalProcessor, "bulk_registry_update_task") as bulk_task,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        bulk_reindex([peugeot.pk, renault.pk], "tests", "Manufacturer", True)
+
+    # One task for the rows that embed either manufacturer, not one per manufacturer.
     bulk_task.apply_async.assert_called_once_with(args=([car.pk for car in cars], "tests", "Car"))
 
 
@@ -266,7 +293,7 @@ def test_delete_task_sends_the_actions_to_the_document_it_names():
 
 @pytest.fixture
 def cars_index():
-    if not is_es_online():
+    if not is_opensearch_online():
         pytest.skip("Needs an OpenSearch server (--opensearch).")
     index = CarWithManufacturerDocument._index
     index.delete(ignore=[404])
@@ -282,3 +309,39 @@ def test_deleting_a_document_the_index_no_longer_holds_succeeds(cars_index):
         CelerySignalProcessor.registry_delete_task(
             "tests.test_celery_signal_processor.CarWithManufacturerDocument", actions
         )
+
+
+@pytest.mark.parametrize("model_name", ["CarProxy", "ElectricCar"])
+def test_a_bulk_reindex_of_a_proxy_or_child_updates_the_concrete_models_documents(model_name):
+    registry = DocumentRegistry()
+    registry._models[Car].add(object)
+
+    with (
+        patch("django_opensearchpy.signals.registry", registry),
+        patch.object(registry, "update_from_database") as update,
+    ):
+        CelerySignalProcessor.bulk_registry_update_task([1], "tests", model_name)
+
+    assert [c.args[:2] for c in update.call_args_list] == [(Car, [1])]
+
+
+def test_a_save_on_another_database_names_it_to_the_task(processor, car_registry):
+    car = Car(pk=7, name="508")
+    car._state.db = "replica"
+
+    with (
+        patch.object(CelerySignalProcessor, "on_commit", staticmethod(lambda func, using: func())),
+        patch.object(CelerySignalProcessor, "registry_update_task") as update_task,
+        patch.object(CelerySignalProcessor, "registry_update_related_task") as related_task,
+    ):
+        processor.handle_save(sender=Car, instance=car)
+
+    update_task.apply_async.assert_called_once_with(args=(7, "tests", "Car"), kwargs={"using": "replica"})
+    related_task.apply_async.assert_called_once_with(args=(7, "tests", "Car"), kwargs={"using": "replica"})
+
+
+def test_the_update_task_reads_from_the_database_it_is_given():
+    with patch("django_opensearchpy.signals.registry.update_from_database") as update:
+        CelerySignalProcessor.registry_update_task(7, "tests", "Car", using="replica")
+
+    assert update.call_args.kwargs["using"] == "replica"

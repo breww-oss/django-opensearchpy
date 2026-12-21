@@ -17,6 +17,8 @@ jobs:
     env:
       UPSTREAM: django-es/django-elasticsearch-dsl
       GH_TOKEN: ${{ github.token }}
+      # Without it gh picks the remote named upstream, and would open the issue in upstream's repository.
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

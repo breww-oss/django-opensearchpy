@@ -1,10 +1,10 @@
 # Modified by Breww, 2026.
+from io import StringIO
 from unittest import TestCase
+from unittest.mock import DEFAULT, Mock, patch
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from mock import DEFAULT, Mock, patch
-from six import StringIO
 
 from django_opensearchpy import Index
 from django_opensearchpy.management.commands.opensearch_index import Command
@@ -20,7 +20,7 @@ class SearchIndexTestCase(WithFixturesMixin, TestCase):
 
         patch_registry.start()
 
-        methods = ["delete", "create"]
+        methods = ["delete", "create", "refresh"]
         for index in [self.index_a, self.index_b]:
             for method in methods:
                 obj_patch = patch.object(index, method)
@@ -58,6 +58,10 @@ class SearchIndexTestCase(WithFixturesMixin, TestCase):
         with self.assertRaises(CommandError):
             cmd._get_models(["unknown"])
 
+    def test_get_models_matches_an_app_label_in_any_case(self):
+        self._generate_doc_mock(self.ModelF, self.index_b)
+        self.assertEqual(Command()._get_models(["Baz"]), set([self.ModelF]))
+
     def test_no_action_error(self):
         cmd = Command()
         with self.assertRaises(CommandError):
@@ -88,7 +92,7 @@ class SearchIndexTestCase(WithFixturesMixin, TestCase):
 
     def test_populate_all_doc_type(self):
         call_command("opensearch_index", stdout=self.out, action="populate")
-        expected_kwargs = {"parallel": False, "refresh": None}
+        expected_kwargs = {"parallel": False, "refresh": False}
         # One call for "Indexing NNN documents", one for indexing itself (via get_index_queryset).
         assert self.doc_a1.get_queryset.call_count == 2
         self.doc_a1.update.assert_called_once_with(self.doc_a1_qs.iterator(), **expected_kwargs)
@@ -101,11 +105,14 @@ class SearchIndexTestCase(WithFixturesMixin, TestCase):
 
     def test_populate_all_doc_type_refresh(self):
         call_command("opensearch_index", stdout=self.out, action="populate", refresh=True)
-        expected_kwargs = {"parallel": False, "refresh": True}
+        expected_kwargs = {"parallel": False, "refresh": False}
         self.doc_a1.update.assert_called_once_with(self.doc_a1_qs.iterator(), **expected_kwargs)
         self.doc_a2.update.assert_called_once_with(self.doc_a2_qs.iterator(), **expected_kwargs)
         self.doc_b1.update.assert_called_once_with(self.doc_b1_qs.iterator(), **expected_kwargs)
         self.doc_c1.update.assert_called_once_with(self.doc_c1_qs.iterator(), **expected_kwargs)
+        # Once per index at the end, not once per bulk chunk.
+        self.index_a.refresh.assert_called_once_with()
+        self.index_b.refresh.assert_called_once_with()
 
     def test_rebuild_indices(self):
 

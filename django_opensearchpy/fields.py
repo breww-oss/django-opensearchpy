@@ -1,16 +1,10 @@
 # Modified by Breww, 2026.
 from types import MethodType
 
-import django
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import models
 from django.db.models.fields.files import FieldFile
-
-if django.VERSION < (4, 0):
-    from django.utils.encoding import force_text as force_str
-else:
-    from django.utils.encoding import force_str
-
+from django.utils.encoding import force_str
 from django.utils.functional import Promise
 from opensearchpy.helpers.field import (
     Boolean,
@@ -144,9 +138,7 @@ def ListField(field):
     original_get_value_from_instance = field.get_value_from_instance
 
     def get_value_from_instance(self, instance, field_value_to_ignore=None):
-        if not original_get_value_from_instance(instance):
-            return []
-        return [value for value in original_get_value_from_instance(instance)]
+        return list(original_get_value_from_instance(instance, field_value_to_ignore) or [])
 
     field.get_value_from_instance = MethodType(get_value_from_instance, field)
     return field
@@ -220,7 +212,7 @@ class SearchAsYouTypeField(DEDField, SearchAsYouType):
     pass
 
 
-class FileFieldMixin(object):
+class FileFieldMixin:
     def get_value_from_instance(self, instance, field_value_to_ignore=None):
         _file = super(FileFieldMixin, self).get_value_from_instance(instance, field_value_to_ignore)
 

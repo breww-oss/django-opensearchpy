@@ -68,7 +68,7 @@ before it runs in CI.
 - One concern per pull request.
 - Add a test. If the change is genuinely untestable, say why in the
   description.
-- `uv run ruff check .` and `uv run pytest` should both pass.
+- `uv run ruff check .` and `uv run pytest --opensearch` (see [Running the tests](#running-the-tests)) should both pass.
 
 ## What we will and will not take
 

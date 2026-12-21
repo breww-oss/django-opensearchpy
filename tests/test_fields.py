@@ -1,15 +1,9 @@
 # Modified by Breww, 2026.
 from unittest import TestCase
+from unittest.mock import Mock, NonCallableMock
 
-import django
 from django.db.models.fields.files import FieldFile
-
-if django.VERSION < (4, 0):
-    from django.utils.translation import ugettext_lazy as _
-else:
-    from django.utils.translation import gettext_lazy as _
-from mock import Mock, NonCallableMock
-from six import string_types
+from django.utils.translation import gettext_lazy as _
 
 from django_opensearchpy.exceptions import VariableLookupError
 from django_opensearchpy.fields import (
@@ -34,7 +28,6 @@ from django_opensearchpy.fields import (
     ShortField,
     TextField,
 )
-from tests import ES_MAJOR_VERSION
 
 
 class DEDFieldTestCase(TestCase):
@@ -80,7 +73,7 @@ class DEDFieldTestCase(TestCase):
     def test_get_value_from_lazy_object(self):
         field = DEDField(attr="translation")
         instance = NonCallableMock(translation=_("foo"))
-        self.assertIsInstance(field.get_value_from_instance(instance), string_types)
+        self.assertIsInstance(field.get_value_from_instance(instance), str)
         self.assertEqual(field.get_value_from_instance(instance), "foo")
 
 
@@ -90,7 +83,7 @@ class ObjectFieldTestCase(TestCase):
             attr="person", properties={"first_name": TextField(analyzer="foo"), "last_name": TextField()}
         )
 
-        expected_type = "string" if ES_MAJOR_VERSION == 2 else "text"
+        expected_type = "text"
 
         self.assertEqual(
             {
@@ -234,7 +227,7 @@ class NestedFieldTestCase(TestCase):
             attr="person", properties={"first_name": TextField(analyzer="foo"), "last_name": TextField()}
         )
 
-        expected_type = "string" if ES_MAJOR_VERSION == 2 else "text"
+        expected_type = "text"
 
         self.assertEqual(
             {
@@ -391,6 +384,19 @@ class ListFieldTestCase(TestCase):
         field = ListField(TextField(attr="foo.bar"))
         self.assertEqual(field.get_value_from_instance(instance), instance.foo.bar)
 
+    def test_get_value_from_instance_reads_the_value_once(self):
+        tags = Mock(return_value=["alpha", "beta"])
+        field = ListField(TextField(attr="tags"))
+        self.assertEqual(field.get_value_from_instance(NonCallableMock(tags=tags)), ["alpha", "beta"])
+        tags.assert_called_once_with()
+
+    def test_get_value_from_instance_leaves_out_the_value_to_ignore(self):
+        kept, ignored = NonCallableMock(name="kept"), NonCallableMock(name="ignored")
+        kept.name, ignored.name = "kept", "ignored"
+        field = ListField(ObjectField(attr="items", properties={"name": TextField()}))
+        instance = NonCallableMock(items=[kept, ignored])
+        self.assertEqual(field.get_value_from_instance(instance, field_value_to_ignore=ignored), [{"name": "kept"}])
+
 
 class ShortFieldTestCase(TestCase):
     def test_get_mapping(self):
@@ -408,7 +414,7 @@ class FileFieldTestCase(TestCase):
     def test_get_mapping(self):
         field = FileField()
 
-        expected_type = "string" if ES_MAJOR_VERSION == 2 else "text"
+        expected_type = "text"
 
         self.assertEqual(
             {
@@ -434,7 +440,7 @@ class TextFieldTestCase(TestCase):
     def test_get_mapping(self):
         field = TextField()
 
-        expected_type = "string" if ES_MAJOR_VERSION == 2 else "text"
+        expected_type = "text"
 
         self.assertEqual(
             {
@@ -448,18 +454,4 @@ class KeywordFieldTestCase(TestCase):
     def test_get_mapping(self):
         field = KeywordField()
 
-        if ES_MAJOR_VERSION == 2:
-            self.assertEqual(
-                {
-                    "type": "string",
-                    "index": "not_analyzed",
-                },
-                field.to_dict(),
-            )
-        else:
-            self.assertEqual(
-                {
-                    "type": "keyword",
-                },
-                field.to_dict(),
-            )
+        self.assertEqual({"type": "keyword"}, field.to_dict())

@@ -1,11 +1,12 @@
 # Modified by Breww, 2026.
+from unittest.mock import Mock
+
 from django.db import models
-from mock import Mock
 
 from django_opensearchpy.documents import DocType
 
 
-class WithFixturesMixin(object):
+class WithFixturesMixin:
     class ModelA(models.Model):
         class Meta:
             app_label = "foo"
@@ -23,6 +24,10 @@ class WithFixturesMixin(object):
 
     class ModelE(models.Model):
         pass
+
+    class ModelF(models.Model):
+        class Meta:
+            app_label = "Baz"
 
     def _generate_doc_mock(self, _model, index=None, mock_qs=None, _ignore_signals=False, _related_models=None):
         _index = index

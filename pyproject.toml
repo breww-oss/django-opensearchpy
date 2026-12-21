@@ -8,7 +8,7 @@ name = "django-opensearchpy"
 version = "9.1.0"
 description = "Index Django models in OpenSearch, with opensearch-py's DSL. A fork of django-elasticsearch-dsl."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [
@@ -17,22 +17,18 @@ authors = [
 ]
 keywords = ["django", "opensearch", "opensearch-py", "search", "elasticsearch-dsl"]
 dependencies = [
+    "django>=5.2",
     "opensearch-py>=3.2,<4",
-    "six",
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Framework :: Django",
-    "Framework :: Django :: 4.2",
-    "Framework :: Django :: 5.0",
-    "Framework :: Django :: 5.1",
     "Framework :: Django :: 5.2",
+    "Framework :: Django :: 6.0",
     "Framework :: Django :: 6.1",
     "Intended Audience :: Developers",
     "Natural Language :: English",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
@@ -53,19 +49,17 @@ Upstream = "https://github.com/django-es/django-elasticsearch-dsl"
 packages = ["django_opensearchpy"]
 
 [tool.hatch.build.targets.sdist]
-include = ["django_opensearchpy", "tests", "README.md", "CHANGELOG.md", "HISTORY.rst", "AUTHORS.rst", "LICENSE", "NOTICE"]
+include = ["django_opensearchpy", "tests", "conftest.py", "README.md", "CHANGELOG.md", "HISTORY.rst", "AUTHORS.rst", "LICENSE", "NOTICE"]
 
 [dependency-groups]
 dev = [
-    "django>=4.2",
     "pytest>=8.3",
     "pytest-django>=4.9",
-    "mock>=5.2.0",
     "Pillow>=11.0.0",
     "celery>=5.5.3",
     "ruff==0.17.7",
     "python-semantic-release>=10,<11",
-    "zizmor==1.33.1; python_version >= '3.11'",
+    "zizmor==1.33.1",
 ]
 
 [tool.pytest.ini_options]

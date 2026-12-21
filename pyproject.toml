@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "django-elasticsearch-dsl"
 version = "9.0"
 description = "Wrapper around elasticsearch-dsl-py for django models"
-readme = "README.rst"
+readme = "README.md"
 requires-python = ">=3.9"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
@@ -43,7 +43,7 @@ Homepage = "https://github.com/sabricot/django-elasticsearch-dsl"
 packages = ["django_elasticsearch_dsl"]
 
 [tool.hatch.build.targets.sdist]
-include = ["django_elasticsearch_dsl", "tests", "README.rst", "HISTORY.rst", "AUTHORS.rst", "LICENSE"]
+include = ["django_elasticsearch_dsl", "tests", "README.md", "HISTORY.rst", "AUTHORS.rst", "LICENSE"]
 
 [dependency-groups]
 dev = [

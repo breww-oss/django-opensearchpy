@@ -4,6 +4,30 @@ This changelog covers the Breww fork. For releases up to 9.0, see upstream's [HI
 
 <!-- version list -->
 
+## v10.0.1 (2026-12-22)
+
+### Bug Fixes
+
+- Look up related documents from the database the row was written to
+  ([`a8caecc`](https://github.com/breww-oss/django-opensearchpy/commit/a8caeccffa28871a750867e44a0abf7c3902bd94))
+
+### Continuous Integration
+
+- Build the docs on pull requests and publish them from main
+  ([`913e255`](https://github.com/breww-oss/django-opensearchpy/commit/913e2553fc398952ff7dc3b2a8b2cdb0457c193e))
+
+### Documentation
+
+- Correct claims the review found too strong
+  ([`a549b16`](https://github.com/breww-oss/django-opensearchpy/commit/a549b16c7554eeeb87bcd4397430147318916397))
+
+- Record the documentation site in the fork record
+  ([`e52bbdc`](https://github.com/breww-oss/django-opensearchpy/commit/e52bbdc322f7c4453ec26ba27e9bda11469e6c05))
+
+- Rewrite the documentation and build it with Zensical
+  ([`e410051`](https://github.com/breww-oss/django-opensearchpy/commit/e41005139316c1ef9a34cf98b8a44e843fa4e826))
+
+
 ## v10.0.0 (2026-12-21)
 
 ### Bug Fixes

@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "django-opensearchpy"
 # Written by python-semantic-release; never edited by hand.
-version = "10.0.0"
+version = "10.0.1"
 description = "Index Django models in OpenSearch, with opensearch-py's DSL. A fork of django-elasticsearch-dsl."
 readme = "README.md"
 requires-python = ">=3.12"

@@ -124,5 +124,11 @@ set `auto_refresh = False` on busy documents, if a short delay is acceptable.
 Rows are read back from the database they were saved to. Bulk reindexes use the database your router writes the model
 to. Pass `using=` to `queue_bulk_reindex()` or `update_from_database()` to choose another.
 
-There is one exception. To find the documents that embed a changed row, the Celery processor's tasks may read from the
-database your router picks for reads. If that is a replica that lags behind, those documents can be missed.
+Your own `get_instances_from_related()` is different: Django asks your router where to run its queries. If the router
+sends them to a replica that lags behind, documents can be missed. To avoid that, have `db_for_read()` return
+`hints["instance"]._state.db` when it is given an instance, or call `.using()` in the method.
+
+!!! note "Changed in 10.0.1"
+
+    The Celery processor's tasks now read a changed row from the database it was written to before looking for the
+    documents that embed it. In 10.0.0 they used the database your router picks for reads.

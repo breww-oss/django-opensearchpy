@@ -8,12 +8,18 @@ from ..registries import registry
 
 
 def is_opensearch_online(connection_alias="default"):
+    """Whether the server behind this ``OPENSEARCH_DSL`` connection answers a ping."""
     with captured_stderr():
         client = connections.get_connection(connection_alias)
         return client.ping()
 
 
 class OpenSearchTestCase:
+    """
+    A mixin that gives each test its own empty copy of every registered index, and deletes them afterwards.
+    List it before Django's test case class.
+    """
+
     _index_suffixe = "_ded_test"
 
     def _indices(self):

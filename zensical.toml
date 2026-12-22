@@ -1,0 +1,93 @@
+[project]
+site_name = "django-opensearchpy"
+site_url = "https://breww-oss.github.io/django-opensearchpy/"
+site_description = "Index Django models in OpenSearch, with opensearch-py's DSL."
+site_author = "Breww"
+copyright = "Maintained by <a href=\"https://breww.com\">Breww</a>. A fork of django-elasticsearch-dsl, licensed under Apache-2.0."
+repo_url = "https://github.com/breww-oss/django-opensearchpy"
+repo_name = "breww-oss/django-opensearchpy"
+edit_uri = "edit/main/docs/"
+extra_css = ["assets/extra.css"]
+nav = [
+  { "Overview" = "index.md" },
+  { "Quickstart" = "quickstart.md" },
+  { "Guides" = [
+    { "Documents" = "guides/documents.md" },
+    { "Fields" = "guides/fields.md" },
+    { "Related models" = "guides/related-models.md" },
+    { "Searching" = "guides/searching.md" },
+    { "Keeping the index in sync" = "guides/syncing.md" },
+    { "Managing indices" = "guides/indices.md" },
+    { "Testing" = "guides/testing.md" },
+  ] },
+  { "Reference" = [
+    { "Settings" = "reference/settings.md" },
+    { "opensearch_index command" = "reference/command.md" },
+    { "Python API" = "reference/api.md" },
+  ] },
+  { "Migrating and upgrading" = [
+    { "From django-elasticsearch-dsl" = "migrating.md" },
+    { "Upgrading from 9.x to 10" = "upgrading.md" },
+    { "Changes from upstream" = "upstream-changes.md" },
+  ] },
+]
+
+[project.theme]
+language = "en"
+logo = "assets/logo.svg"
+favicon = "assets/logo.svg"
+features = [
+  "content.action.edit",
+  "content.code.copy",
+  "navigation.footer",
+  "navigation.instant",
+  "navigation.sections",
+  "navigation.top",
+  "navigation.tracking",
+  "search.highlight",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to system preference"
+
+[project.markdown_extensions]
+admonition = {}
+attr_list = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
+pymdownx.superfences = {}
+
+[project.plugins.mkdocstrings.handlers.python]
+paths = ["."]
+
+[project.plugins.mkdocstrings.handlers.python.options]
+docstring_style = "sphinx"
+heading_level = 3
+members_order = "source"
+separate_signature = true
+show_bases = false
+show_root_heading = true
+show_root_full_path = false
+show_source = false
+show_symbol_type_heading = true

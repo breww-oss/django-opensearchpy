@@ -43,8 +43,9 @@ htmlcov
 output/*.html
 output/*/index.html
 
-# Sphinx
-docs/_buildenv*
+# Zensical
+/site/
+/.cache/
 
 *.sqlite3
 _autofixture*

@@ -43,88 +43,70 @@ Currently based on upstream 9.0 (`49cea31`), taken on 2026-12-21. Licence: Apach
 Our versions continue upstream's line, picking up from 9.0.
 <!-- breww-fork-header:end -->
 
+## Quickstart
+
+```sh
+pip install django-opensearchpy
+```
+
+Add `"django_opensearchpy"` to `INSTALLED_APPS` and point it at your server:
+
+```python
+OPENSEARCH_DSL = {"default": {"hosts": "http://localhost:9200"}}
+```
+
+Describe what to index in your app's `documents.py`:
+
+```python
+from django_opensearchpy import Document
+from django_opensearchpy.registries import registry
+
+from .models import Car
+
+
+@registry.register_document
+class CarDocument(Document):
+    class Index:
+        name = "cars"
+
+    class Django:
+        model = Car
+        fields = ["name", "color", "description"]
+```
+
+Create and fill the index with `python manage.py opensearch_index --rebuild`, then search it:
+
+```python
+CarDocument.search().query("match", description="beautiful")
+```
+
+Saves and deletes now update the index when their transaction commits.
+
+## Documentation
+
+**[breww-oss.github.io/django-opensearchpy](https://breww-oss.github.io/django-opensearchpy/)**
+
+- [Quickstart](https://breww-oss.github.io/django-opensearchpy/quickstart/)
+- [Keeping the index in sync](https://breww-oss.github.io/django-opensearchpy/guides/syncing/), in the request or through Celery
+- [Managing indices](https://breww-oss.github.io/django-opensearchpy/guides/indices/), including rebuilding a live one
+- [Settings](https://breww-oss.github.io/django-opensearchpy/reference/settings/)
+- [Migrating from django-elasticsearch-dsl](https://breww-oss.github.io/django-opensearchpy/migrating/)
+- [Upgrading from 9.x to 10](https://breww-oss.github.io/django-opensearchpy/upgrading/)
+
 ## What changed from upstream
 
-The port:
+- It runs on opensearch-py 3.x, and the settings and management command are renamed to match.
+- Index updates wait for the transaction to commit, so a rolled-back write never reaches the index.
+- Rows that no longer qualify for the index are removed from it.
+- Deletes and bulk reindexing work through Celery.
+- Rebuilding behind an alias keeps writes made during the rebuild.
 
-- Runs on [opensearch-py](https://github.com/opensearch-project/opensearch-py) 3.x against OpenSearch 3.x, in place of elasticsearch-py.
-- The settings are named `OPENSEARCH_DSL*` (`OPENSEARCH_DSL`, `OPENSEARCH_DSL_AUTOSYNC`, `OPENSEARCH_DSL_AUTO_REFRESH`,
-  `OPENSEARCH_DSL_INDEX_SETTINGS`, `OPENSEARCH_DSL_PARALLEL`, `OPENSEARCH_DSL_SIGNAL_PROCESSOR`).
-- The management command is `opensearch_index`, with upstream's `search_index` flags plus `--no-catch-up`.
+[The full list](https://breww-oss.github.io/django-opensearchpy/upstream-changes/) has the detail.
 
-Fixes to the signal processors:
+## Requirements
 
-1. **Only indexed models queue tasks.** A save queues the update task only for a model a document indexes, and the
-   related task only for a model a document lists in `related_models`. Upstream queued both for every save of every model.
-2. **Tasks are sent once the transaction commits.** Upstream sent them straight away, so a worker could read the row
-   before the commit and index stale data.
-3. **Deletes work.** Upstream's delete task referred to an undefined name, and its pre-delete handler wrote the
-   related documents back with the deleted row still in them. Related rows are now found before the delete and
-   reindexed after the commit, and the instance's own documents are deleted by a task sent after the commit (the fix
-   proposed upstream in [#473](https://github.com/django-es/django-elasticsearch-dsl/pull/473)).
-4. **Deleting a document that is already gone succeeds**, rather than raising on the 404.
-5. **`Django.select_related`** loads a document's relations in the same query when either processor reads a saved
-   row back, and a row deleted before the task ran is skipped.
-6. **Bulk reindexing.** `queue_bulk_reindex(model, pks)` reindexes rows changed by writes that send no `post_save`
-   (`QuerySet.update()`, `bulk_update()`), in chunks, through `bulk_registry_update_task`. Related documents reindex
-   the same way.
-7. **`OPENSEARCH_DSL_CELERY_QUEUE`** names the Celery queue the processor's tasks go to.
-8. **Both processors keep the index in line with the database.** The real-time processor also waits for the commit
-   now, so a rolled-back save or delete never reaches the index. Every path reads the row back and indexes it only if
-   the document's `get_queryset()` returns it and `should_index_object()` accepts it; otherwise it deletes the row's
-   document, so a soft-deleted row leaves the index. Upstream's celery tasks skipped such rows and left them searchable.
-   Rows are read from the database they were written to. Saves in a Django `TestCase` need
-   `captureOnCommitCallbacks(execute=True)` to reach the index, and a failure after the commit is logged rather than
-   raised, so it can't stop the transaction's other `on_commit()` hooks.
-9. **Proxy models and multi-table children** update the documents of their concrete and parent models.
-10. **`queue_bulk_reindex()` reindexes the documents that embed the rows** through `related_models`, and a proxy's
-    or child's rows through its concrete model's documents. Celery deletes honour `auto_refresh`, and the related
-    paths honour `ignore_signals`. Upgrading from 9.x, deploy the workers before the code that queues tasks.
+Python 3.12 or later, Django 5.2 or later, and opensearch-py 3.2 or later (below 4). Tested against OpenSearch 3.x.
 
-Fixes to the `opensearch_index` command:
+## Contributing
 
-1. **A plain `--rebuild` of an index behind an alias recreates it.** Upstream deleted it and created nothing, so the
-   next write auto-created it with a guessed mapping.
-2. **`--rebuild --use-alias` catches up** with writes made while the new indices were populated, reading rows back a
-   batch at a time and keeping documents live writes add meanwhile, and no longer leaves the process's indices
-   renamed, which made a second rebuild delete the live alias. `--rebuild --models` repopulates every document on
-   the indices it rebuilds.
-3. **`--populate` refreshes each index once**, at the end, rather than after every bulk chunk, and `--models`
-   matches app labels in any case.
-4. **The indexing queryset can use `prefetch_related`**, which crashed on Django 5.0+.
-
-Other fixes:
-
-1. **`Document.search()` works for a document with no Django model.**
-2. **`OPENSEARCH_DSL_INDEX_SETTINGS` acts as defaults**: settings a document's index declares win.
-3. **Documents declaring the same index name share one index**, so it is created with all their mappings,
-   settings, aliases and analysis. Conflicting settings raise `ImproperlyConfigured`.
-4. **`get_id_field()`** lets `to_queryset()` match hits back to rows for a document that overrides `generate_id()`.
-5. **`post_index` receivers get the actions that were sent**, not a spent generator, a batch at a time.
-6. **`ListField`** reads its value once and honours the value to ignore.
-
-It also adds `registry.get_related_documents(instance)`, a public name for upstream's `_get_related_doc`, and renames
-`DjangoElasticsearchDslError`, `ESTestCase` and `is_es_online` to `DjangoOpenSearchError`, `OpenSearchTestCase` and
-`is_opensearch_online`, keeping the old names as aliases. It requires Django 5.2 or later and Python 3.12 or later,
-and no longer depends on `six`.
-
-# Django OpenSearch DSL
-
-Django OpenSearch DSL is a package that allows indexing of django models in OpenSearch.
-It is built as a thin wrapper around [opensearch-py](https://github.com/opensearch-project/opensearch-py)
-so you can use all the features developed by the opensearch-py team.
-
-The documentation is in [docs/source](docs/source).
-
-## Features
-
-- Based on [opensearch-py](https://github.com/opensearch-project/opensearch-py) so you can make queries with its `Search` class.
-- Django signal receivers on save and delete for keeping OpenSearch in sync, in the request or through Celery.
-- Management commands for creating, deleting, rebuilding and populating indices.
-- OpenSearch auto mapping from django models fields.
-- Complex field type support (ObjectField, NestedField).
-- Index fast using `parallel` indexing.
-- Requirements
-  - Django 5.2 or later
-  - Python 3.12 or later
-  - opensearch-py >= 3.2, < 4
+See [CONTRIBUTING.md](https://github.com/breww-oss/django-opensearchpy/blob/main/CONTRIBUTING.md).

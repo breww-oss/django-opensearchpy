@@ -19,6 +19,7 @@ OPENSEARCH_URL=<url> uv run pytest -q --opensearch --signal-processor celery
 uv run ruff check .
 uv run ruff format --check .
 uv run zizmor .github            # only when .github/ changed
+uv run --group docs zensical build --clean --strict  # only when docs/, zensical.toml or a docstring changed
 uv build                         # only when packaging changed
 ```
 
@@ -37,7 +38,7 @@ After fixing findings, re-run both processors and report the counts.
 - Default scope is the branch against `main`, as the harness describes.
 - **Full audit.** When asked to review the whole project, every tracked file is in scope, upstream
   code included, so "pre-existing" findings are ordinary findings. Exclude `uv.lock`,
-  `CHANGELOG.md`, `HISTORY.rst` and `docs/_static`. Each finding says whether the code is
+  `CHANGELOG.md` and `HISTORY.rst`. Each finding says whether the code is
   upstream's (unchanged since the fork point `49cea31`) or ours, because a fix to upstream code
   costs a rebase conflict on every sync.
 
@@ -137,7 +138,7 @@ match their neighbours rather than restyle them. Coverage gaps: for each changed
 plausible mistake a missing test would catch, at most two per review, and prefer a case in an
 existing test.
 
-**Agent F: Docs, public contract & fork obligations.** README.md and `docs/source/*.rst` make
+**Agent F: Docs, public contract & fork obligations.** README.md and `docs/**/*.md` make
 specific claims. For every change, is each affected claim still true? Covers settings
 (`OPENSEARCH_DSL*`), command flags, document and field options, signal processors and the celery
 queue setting. Also flag:

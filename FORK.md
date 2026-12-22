@@ -180,7 +180,8 @@ None of these were fixed during adoption.
 | `e410051` | docs: rewrite the documentation and build it with Zensical | No - our docs site; the corrected examples could be offered separately. |
 | `913e255` | ci: build the docs on pull requests and publish them from main | No - our CI. |
 | `e52bbdc` | docs: record the documentation site in the fork record | No - our fork record. |
-| this commit | docs: correct claims the review found too strong | No - our docs site. |
+| `a549b16` | docs: correct claims the review found too strong | No - our docs site. |
+| this commit | fix: look up related documents from the database the row was written to | Yes - generic; upstream's related task reads through the router too. |
 
 ## Sync history
 

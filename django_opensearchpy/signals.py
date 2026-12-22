@@ -332,7 +332,9 @@ else:
             except LookupError:
                 return
 
-            # The base manager, so a row the default manager filters out still refreshes what embeds it.
+            # The base manager, so a row the default manager filters out still refreshes what embeds it. The
+            # database written to, as a lagging replica may not hold the row yet.
+            using = using or router.db_for_write(model)
             instance = model._base_manager.db_manager(using).filter(pk=pk).first()
             if instance is None:
                 return
@@ -357,6 +359,7 @@ else:
             for indexed in registry.get_indexed_models(model):
                 registry.update_from_database(indexed, pks, using=using, parallel=DEDConfig.parallel_enabled())
             if related and registry.get_related_models(model):
+                using = using or router.db_for_write(model)
                 instances = list(model._base_manager.db_manager(using).filter(pk__in=pks))
                 active_processor().queue_related_reindex(*instances)
 

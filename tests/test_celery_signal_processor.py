@@ -345,3 +345,41 @@ def test_the_update_task_reads_from_the_database_it_is_given():
         CelerySignalProcessor.registry_update_task(7, "tests", "Car", using="replica")
 
     assert update.call_args.kwargs["using"] == "replica"
+
+
+class ReplicaRouter:
+    """Sends reads to a replica no test database stands in for, so any read that reaches it raises."""
+
+    def db_for_read(self, model, instance=None, **hints):
+        return instance._state.db if instance is not None else "replica"
+
+    def db_for_write(self, model, **hints):
+        return "default"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "run_task",
+    [
+        lambda pk: CelerySignalProcessor.registry_update_related_task(pk, "tests", "Manufacturer"),
+        lambda pk: CelerySignalProcessor.bulk_registry_update_task([pk], "tests", "Manufacturer", related=True),
+    ],
+    ids=["related", "bulk"],
+)
+def test_related_lookups_read_the_database_the_row_was_written_to(
+    active_processor, settings, django_capture_on_commit_callbacks, run_task
+):
+    manufacturer = Manufacturer(name="Peugeot", country_code="FR", created=date(1810, 1, 1))
+    Manufacturer.objects.bulk_create([manufacturer])
+    car = Car(name="208", launched=date(2010, 1, 1), manufacturer=manufacturer)
+    Car.objects.bulk_create([car])
+    settings.DATABASE_ROUTERS = [ReplicaRouter()]
+
+    with (
+        patch("django_opensearchpy.signals.registry", related_registry),
+        patch.object(CelerySignalProcessor, "queue_bulk_reindex") as queue,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        run_task(manufacturer.pk)
+
+    queue.assert_called_once_with(Car, [car.pk], using="default")

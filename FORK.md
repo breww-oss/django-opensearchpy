@@ -43,7 +43,7 @@ Continues upstream's line. First Breww release is the next minor above upstream'
 | Our version | Upstream base | Date |
 |---|---|---|
 | 9.1.0 | 9.0 (`49cea31`) | 2026-12-21 |
-| 10.0.0 | 9.0 (`49cea31`) | unreleased: drops Django < 5.2 and Python < 3.12, and changes when and what the signal processors index. Saves in a `TestCase` need `captureOnCommitCallbacks(execute=True)`, and celery workers deploy before the code that queues tasks. |
+| 10.0.0 | 9.0 (`49cea31`) | 2026-12-21: drops Django < 5.2 and Python < 3.12, and changes when and what the signal processors index. Saves in a `TestCase` need `captureOnCommitCallbacks(execute=True)`, and celery workers deploy before the code that queues tasks. |
 
 python-semantic-release writes the version, from conventional commits. It counts from a `v9.0.0` tag on the fork point, `49cea31`, which stands for upstream's 9.0 release (upstream never tagged it). The tag has to be pushed before the first release, or the tool counts from 0.0.0. With it in place, the first `feat` commit releases 9.1.0.
 
@@ -176,7 +176,11 @@ None of these were fixed during adoption.
 | `946d68b` | ci: install the locked dependencies, and test Django 6.0 on Python 3.14 | No - our CI. |
 | `b725387` | fix: close the gaps a second audit found in the signal processors, rebuilds and shared indices | Yes - mostly generic; the robust hooks and the catch-up want discussing with the earlier processor changes. |
 | `34bc39d` | docs: describe the read-back database, robust hooks, testing with on_commit and the deploy order | No - documents our changes. |
-| this commit | docs: record the second audit's fixes in the fork record | No - our fork record. |
+| `8bd2554` | docs: record the second audit's fixes in the fork record | No - our fork record. |
+| `e410051` | docs: rewrite the documentation and build it with Zensical | No - our docs site; the corrected examples could be offered separately. |
+| `913e255` | ci: build the docs on pull requests and publish them from main | No - our CI. |
+| `e52bbdc` | docs: record the documentation site in the fork record | No - our fork record. |
+| this commit | docs: correct claims the review found too strong | No - our docs site. |
 
 ## Sync history
 

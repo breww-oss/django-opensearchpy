@@ -46,6 +46,23 @@ uv run ruff format .
 
 CI runs `ruff format --check`, so commit the formatted result.
 
+### Documentation
+
+The documentation is Markdown in `docs/`, built with [Zensical](https://zensical.org). Preview it while you edit:
+
+```sh
+uv run --group docs zensical serve
+```
+
+The API reference comes from docstrings. CI fails on broken links, so check before you push:
+
+```sh
+uv run --group docs zensical build --clean --strict
+```
+
+Merging to `main` publishes the site. There is one version of it, so document a change in the pull request that
+makes it, and add a "Changed in" note where behaviour differs between versions.
+
 ## Commit messages
 
 This repository uses [conventional commits](https://www.conventionalcommits.org)

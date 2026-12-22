@@ -1,0 +1,10 @@
+<svg viewBox="110 24 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="django-opensearchpy">
+  <rect x="110" y="24" width="120" height="120" rx="25" fill="#1B4332"/>
+  <g transform="translate(110 24) scale(1.25)" fill="none">
+    <circle cx="42" cy="42" r="21" stroke="#FAF7F0" stroke-width="6"/>
+    <path d="M33 35 L51 35" stroke="#FAF7F0" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M33 42 L47 42" stroke="#E3963E" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M33 49 L51 49" stroke="#FAF7F0" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M60 60 L74 74" stroke="#E3963E" stroke-width="8" stroke-linecap="round"/>
+  </g>
+</svg>

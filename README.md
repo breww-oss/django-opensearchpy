@@ -74,11 +74,14 @@ class CarDocument(Document):
         fields = ["name", "color", "description"]
 ```
 
-Create and fill the index with `python manage.py opensearch_index --rebuild`, then search it:
+Create and fill the index with `python manage.py opensearch_index --rebuild --models cars`, then search it:
 
 ```python
 CarDocument.search().query("match", description="beautiful")
 ```
+
+`--rebuild` deletes the index first. For one that is already in use, see
+[Rebuild a live index](https://breww-oss.github.io/django-opensearchpy/guides/indices/#rebuild-a-live-index).
 
 Saves and deletes now update the index when their transaction commits.
 
@@ -99,7 +102,7 @@ Saves and deletes now update the index when their transaction commits.
 - Index updates wait for the transaction to commit, so a rolled-back write never reaches the index.
 - Rows that no longer qualify for the index are removed from it.
 - Deletes and bulk reindexing work through Celery.
-- Rebuilding behind an alias keeps writes made during the rebuild.
+- Rebuilding behind an alias catches up with writes made during the rebuild.
 
 [The full list](https://breww-oss.github.io/django-opensearchpy/upstream-changes/) has the detail.
 

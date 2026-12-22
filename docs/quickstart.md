@@ -21,12 +21,14 @@ docker run -d --name opensearch -p 127.0.0.1:9200:9200 \
 pip install django-opensearchpy
 ```
 
-Add the app and the connection to your settings:
+Add `django_opensearchpy` and the connection to your settings. `cars` is the app this page uses as its example; create
+it with `python manage.py startapp cars`, or use one of your own.
 
 ```python title="settings.py"
 INSTALLED_APPS = [
     # ...
     "django_opensearchpy",
+    "cars",
 ]
 
 OPENSEARCH_DSL = {
@@ -59,7 +61,14 @@ class Car(models.Model):
     type = models.IntegerField(choices=Type)
 ```
 
-Create a `documents.py` in the same app. django-opensearchpy imports that module from every installed app when Django
+Create its table:
+
+```sh
+python manage.py makemigrations cars
+python manage.py migrate
+```
+
+Then create a `documents.py` in the same app. django-opensearchpy imports that module from every installed app when Django
 starts, so documents declared elsewhere aren't found unless something imports them.
 
 ```python title="cars/documents.py"
@@ -92,7 +101,7 @@ python manage.py opensearch_index --rebuild
 
 !!! warning
 
-    `--rebuild` deletes the index before recreating it. It asks for confirmation first. To rebuild an index that is
+    `--rebuild` deletes and recreates every registered index, or only some with `--models`. It asks for confirmation first. To rebuild an index that is
     serving searches, use [an alias](guides/indices.md#rebuild-a-live-index).
 
 From now on, saving a car updates the index:

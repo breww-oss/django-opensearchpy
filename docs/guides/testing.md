@@ -11,8 +11,11 @@ OPENSEARCH_DSL_AUTOSYNC = False
 
 ## Test against OpenSearch
 
+Use a server that is only for tests, such as a local container.
+
 Add `OpenSearchTestCase` to the tests that search. Before each test it creates an empty copy of every registered index,
-with `_ded_test` added to the name, and it deletes them afterwards. Your real indices aren't touched.
+with `_ded_test` added to the name, and it deletes them afterwards. An existing index with
+that name is deleted too.
 
 ```python
 from django.test import TestCase, override_settings
@@ -44,6 +47,10 @@ commits, so without this the update never runs. You can instead:
 - with pytest-django, use the `django_capture_on_commit_callbacks` fixture in the same way:
 
 ```python
+import pytest
+
+
+@pytest.mark.django_db
 def test_car_is_indexed(django_capture_on_commit_callbacks):
     with django_capture_on_commit_callbacks(execute=True):
         Car.objects.create(name="Beetle", color="red", type=Car.Type.SEDAN)

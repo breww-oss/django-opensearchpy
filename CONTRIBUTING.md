@@ -60,7 +60,7 @@ The API reference comes from docstrings. CI fails on broken links, so check befo
 uv run --group docs zensical build --clean --strict
 ```
 
-Merging to `main` publishes the site. It describes the latest release, so document a change in the pull request that
+Merging to `main` publishes the site. There is one version of it, so document a change in the pull request that
 makes it, and add a "Changed in" note where behaviour differs between versions.
 
 ## Commit messages

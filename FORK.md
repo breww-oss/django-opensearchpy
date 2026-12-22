@@ -179,7 +179,8 @@ None of these were fixed during adoption.
 | `8bd2554` | docs: record the second audit's fixes in the fork record | No - our fork record. |
 | `e410051` | docs: rewrite the documentation and build it with Zensical | No - our docs site; the corrected examples could be offered separately. |
 | `913e255` | ci: build the docs on pull requests and publish them from main | No - our CI. |
-| this commit | docs: record the documentation site in the fork record | No - our fork record. |
+| `e52bbdc` | docs: record the documentation site in the fork record | No - our fork record. |
+| this commit | docs: correct claims the review found too strong | No - our docs site. |
 
 ## Sync history
 

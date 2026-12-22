@@ -27,7 +27,7 @@ Give exactly one.
 | `-f` | `--delete`, `--rebuild` | Don't ask for confirmation. |
 | `--use-alias` | `--rebuild` | Build new indices, then point an alias at them. Never asks for confirmation. |
 | `--use-alias` | `--delete` | Delete the indices an alias points at. |
-| `--use-alias-keep-index` | `--rebuild --use-alias` | Keep the old indices after the switch. |
+| `--use-alias-keep-index` | `--rebuild --use-alias` | Keep the indices the alias pointed at before. An ordinary index with the alias's name is still deleted. |
 | `--no-catch-up` | `--rebuild --use-alias` | Skip the second pass that applies writes made during the rebuild. |
 | `--parallel`, `--no-parallel` | `--populate`, `--rebuild` | Send data from several threads, or not. Overrides [`OPENSEARCH_DSL_PARALLEL`](settings.md#opensearch_dsl_parallel). |
 | `--refresh` | `--populate`, `--rebuild` | Refresh each index at the end, even where the document's `auto_refresh` is off. |

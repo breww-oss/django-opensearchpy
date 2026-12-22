@@ -24,8 +24,9 @@ Django logs it as an error to the `django.db.backends.base` logger, and the docu
 `DEBUG = False`, Django's default logging only emails errors to `ADMINS`, so make sure this logger reaches your logs or
 error tracking.
 
-There is no automatic retry. Once OpenSearch is back, reindex the affected rows
-[yourself](documents.md#update-documents-yourself) or [rebuild the index](indices.md).
+There is no automatic retry. Once OpenSearch is back, reindex rows whose saves failed
+[yourself](documents.md#update-documents-yourself). If any deletes failed, [rebuild the index](indices.md): the rows are
+gone, so reindexing can't find their leftover documents.
 
 ## Choose a processor
 
@@ -92,6 +93,8 @@ commit, in chunks of
 the `chunk_size` you pass. Documents that embed the rows are reindexed too. Documents that set `ignore_signals` are
 skipped.
 
+If `OPENSEARCH_DSL_AUTOSYNC` is off, the tasks run but do nothing. Update the documents directly, as below.
+
 **With the real-time processor**, `queue_bulk_reindex()` raises `ImproperlyConfigured`. Update the document instead:
 
 ```python
@@ -119,5 +122,7 @@ set `auto_refresh = False` on busy documents, if a short delay is acceptable.
 ## More than one database
 
 Rows are read back from the database they were saved to. Bulk reindexes use the database your router writes the model
-to, not a read replica, so replication lag can't put old data in the index. Pass `using=` to `queue_bulk_reindex()` or
-`update_from_database()` to choose another.
+to. Pass `using=` to `queue_bulk_reindex()` or `update_from_database()` to choose another.
+
+There is one exception. To find the documents that embed a changed row, the Celery processor's tasks may read from the
+database your router picks for reads. If that is a replica that lags behind, those documents can be missed.

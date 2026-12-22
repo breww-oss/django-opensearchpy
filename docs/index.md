@@ -47,7 +47,7 @@ CarDocument.search().query("match", description="beautiful")
 | OpenSearch | Tested against 3.x |
 | Celery (optional) | 5.5.3 or later |
 
-These pages describe the latest release. For an older one, read the `docs` directory
+These pages are built from the `main` branch, so they can be slightly ahead of the latest release. For an older one, read the `docs` directory
 [at its Git tag](https://github.com/breww-oss/django-opensearchpy/tags).
 
 ## Coming from django-elasticsearch-dsl?

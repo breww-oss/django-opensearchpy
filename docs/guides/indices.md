@@ -37,12 +37,16 @@ Your code keeps using the name `cars`. If `cars` is an ordinary index the first 
 in one step too.
 
 You need enough disk space for both copies. Until the catch-up finishes, searches can miss changes made during the
-rebuild.
+rebuild. A row saved at the moment the catch-up is writing it can also be left with the older version, so rebuild at a
+quiet time if you can.
 
 !!! warning "No confirmation"
 
     `--rebuild --use-alias` doesn't ask before it starts, and it deletes the old index once the alias has moved. Add
     `--use-alias-keep-index` to keep it.
+
+    The first time, when `cars` is still an ordinary index, that option can't keep it: the alias needs its name. Take a
+    snapshot first if you may need to go back.
 
 If nothing writes to the database during the rebuild, `--no-catch-up` skips step 3 and saves reading the table twice.
 

@@ -58,14 +58,14 @@ dev = [
     "pytest-django>=4.9",
     "Pillow>=11.0.0",
     "celery>=5.5.3",
-    "ruff==0.17.7",
+    "ruff==0.17.8",
     "python-semantic-release>=10,<11",
     "zizmor==1.33.1",
 ]
 # Zensical is in beta, so it is pinned exactly and Renovate proposes each update.
 docs = [
-    "zensical==0.1.6",
-    "mkdocstrings-python==2.0.11",
+    "zensical==0.1.8",
+    "mkdocstrings-python==2.0.12",
 ]
 
 [tool.pytest.ini_options]
